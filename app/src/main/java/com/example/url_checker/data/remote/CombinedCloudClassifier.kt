@@ -12,17 +12,27 @@ import java.io.IOException
 /**
  * The cloud check: asks every source in parallel and combines the answers.
  *
- * - PHISHING if any source lists the URL, otherwise SAFE.
+ * - PHISHING if any source lists the URL. A listing is real evidence, so it counts even if
+ *   another source failed (that one shows as "Unavailable").
+ * - SAFE only when every source answered "not listed". The sources cover different things
+ *   (URLhaus only lists malware links, so most phishing pages are never on it), so one
+ *   "not listed" on its own is not enough to call a link safe.
+ * - Otherwise (nobody listed it and at least one source failed) it throws IOException,
+ *   so the repository queues the check instead of showing a SAFE we did not earn.
+ * - Malware listings (URLhaus, Safe Browsing's MALWARE / UNWANTED_SOFTWARE) also count as
+ *   PHISHING: the app has no separate "malware" verdict, and either way the link should not
+ *   be opened. The signal text still says what the listing was.
  * - Each source keeps its own signal, so we can later compare "Safe Browsing alone" against all of them.
  * - latencyMs is the wall time, which is the slowest source since they run in parallel.
- * - If one source fails, the others still decide and the failed one shows as "Unavailable".
- *   A SAFE verdict reached that way is re-checked later by the periodic re-check.
- * - If every source fails, it throws IOException so the repository queues the check.
  */
 class CombinedCloudClassifier(
     /** Source name to classifier, in the order their signals are shown. */
     private val sources: Map<String, UrlClassifier>,
 ) : UrlClassifier {
+
+    init {
+        require(sources.isNotEmpty()) { "Need at least one cloud source" }
+    }
 
     override suspend fun classify(url: String): ClassifierResult {
         requireStripped(url)
@@ -41,12 +51,15 @@ class CombinedCloudClassifier(
         val latencyMs = ((System.nanoTime() - start) / 1_000_000).toInt()
 
         val answers = outcomes.mapNotNull { (_, outcome) -> outcome.getOrNull() }
-        if (answers.isEmpty()) {
-            throw IOException("No cloud source answered", outcomes.firstOrNull()?.second?.exceptionOrNull())
+        val listed = answers.any { it.verdict == Verdict.PHISHING }
+        val failure = outcomes.firstNotNullOfOrNull { (_, outcome) -> outcome.exceptionOrNull() }
+        if (!listed && failure != null) {
+            val failed = outcomes.filter { (_, outcome) -> outcome.isFailure }.joinToString { it.first }
+            throw IOException("Not listed so far, but no answer from: $failed", failure)
         }
         return ClassifierResult(
             score = null,
-            verdict = if (answers.any { it.verdict == Verdict.PHISHING }) Verdict.PHISHING else Verdict.SAFE,
+            verdict = if (listed) Verdict.PHISHING else Verdict.SAFE,
             signals = outcomes.flatMap { (name, outcome) ->
                 outcome.getOrNull()?.signals ?: listOf(CloudSignal(name, "Unavailable", bad = false))
             },

@@ -162,7 +162,7 @@ class CloudClassifiersTest {
     }
 
     @Test
-    fun combined_oneSourceFails_otherStillDecides() = runBlocking {
+    fun combined_oneSourceFails_butOtherListsIt_isPhishing() = runBlocking {
         safeBrowsingServer.enqueue(json(sbListed))
         urlhausServer.enqueue(MockResponse().setResponseCode(500))
         val result = combined().classify(strippedUrl)
@@ -170,6 +170,21 @@ class CloudClassifiersTest {
         val urlhausSignal = result.signals.single { it.name == UrlhausClassifier.NAME }
         assertEquals("Unavailable", urlhausSignal.result)
         assertFalse(urlhausSignal.bad)
+    }
+
+    @Test(expected = IOException::class)
+    fun combined_safeBrowsingFails_urlhausNotListed_throwsIOException(): Unit = runBlocking {
+        // URLhaus only lists malware, so its "Not listed" alone must not turn into SAFE.
+        safeBrowsingServer.enqueue(MockResponse().setResponseCode(400))
+        urlhausServer.enqueue(json(uhNotListed))
+        combined().classify(strippedUrl)
+    }
+
+    @Test(expected = IOException::class)
+    fun combined_urlhausFails_safeBrowsingNotListed_throwsIOException(): Unit = runBlocking {
+        safeBrowsingServer.enqueue(json(sbNotListed))
+        urlhausServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        combined().classify(strippedUrl)
     }
 
     @Test(expected = IOException::class)
