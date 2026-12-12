@@ -2,18 +2,24 @@ package com.example.url_checker.data
 
 import com.example.url_checker.data.db.UrlCheckDao
 import com.example.url_checker.data.db.UrlCheckEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RoomLinkCheckRepositoryTest {
 
     // --- Fakes: in-memory stand-ins, so the test needs no device, database or network ---
@@ -61,11 +67,8 @@ class RoomLinkCheckRepositoryTest {
         val sent = mutableListOf<String>()
         val failFor = mutableSetOf<String>()
         var verdict = Verdict.PHISHING
-        /** Runs while the cloud is "thinking", to look at the database at that moment. */
-        var whileWaiting: () -> Unit = {}
         override suspend fun classify(url: String): ClassifierResult {
             sent += url
-            whileWaiting()
             if (url in failFor) throw IOException("no answer")
             return ClassifierResult(score = null, verdict = verdict, latencyMs = 300)
         }
@@ -92,13 +95,21 @@ class RoomLinkCheckRepositoryTest {
     private val scheduler = FakeScheduler()
     private var time = 1_000_000_000_000L
 
-    private fun repository(settings: Settings, online: Boolean = true) = RoomLinkCheckRepository(
+    // Runs the background cloud call straight away, so most tests can check the result right after submit.
+    private val sendNow = CoroutineScope(Dispatchers.Unconfined)
+
+    private fun repository(
+        settings: Settings,
+        online: Boolean = true,
+        sendScope: CoroutineScope = sendNow,
+    ) = RoomLinkCheckRepository(
         dao = dao,
         settingsRepository = FakeSettings(settings),
         localClassifier = FakeLocal(mapOf(safeUrl to 0.02f, unsureUrl to 0.5f)),
         cloudClassifier = cloud,
         networkMonitor = FakeNetwork(online),
         syncScheduler = scheduler,
+        sendScope = sendScope,
         now = { time },
     )
 
@@ -129,14 +140,14 @@ class RoomLinkCheckRepositoryTest {
     }
 
     @Test
-    fun linkIsSavedBeforeTheCloudAnswers() = runBlocking {
-        var savedWhileWaiting: List<DecidedBy> = emptyList()
-        cloud.whileWaiting = { savedWhileWaiting = dao.rows.value.map { it.decidedBy } }
-
-        val repo = repository(consented)
+    fun submit_returnsBeforeTheCloudAnswers_andTheRowIsUpdatedLater() = runTest {
+        val repo = repository(consented, sendScope = CoroutineScope(StandardTestDispatcher(testScheduler)))
         repo.submit(unsureUrl, CheckSource.MANUAL)
-        // While the cloud was working, the check was already in the history, marked as queued.
-        assertEquals(listOf(DecidedBy.CLOUD_PENDING_OFFLINE), savedWhileWaiting)
+        // submit is done, but the cloud has not been asked yet: the check is already saved as queued.
+        assertEquals(DecidedBy.CLOUD_PENDING_OFFLINE, repo.only().decidedBy)
+        assertTrue(cloud.sent.isEmpty())
+
+        testScheduler.advanceUntilIdle() // let the background cloud call run
         assertEquals(DecidedBy.CLOUD, repo.only().decidedBy)
     }
 
@@ -192,13 +203,13 @@ class RoomLinkCheckRepositoryTest {
         val other = "https://other.example/"
         val repo = RoomLinkCheckRepository(
             dao, FakeSettings(consented), FakeLocal(mapOf(unsureUrl to 0.5f, other to 0.5f)),
-            cloud, FakeNetwork(online = false), scheduler, now = { time },
+            cloud, FakeNetwork(online = false), scheduler, sendNow, now = { time },
         )
         repo.submit("$unsureUrl $other", CheckSource.MANUAL)
 
         cloud.failFor += unsureStripped
         val online = RoomLinkCheckRepository(
-            dao, FakeSettings(consented), FakeLocal(emptyMap()), cloud, FakeNetwork(online = true), scheduler,
+            dao, FakeSettings(consented), FakeLocal(emptyMap()), cloud, FakeNetwork(online = true), scheduler, sendNow,
         )
         assertFalse(online.retryPending())
         val byUrl = online.history.first().associateBy { it.originalUrl }

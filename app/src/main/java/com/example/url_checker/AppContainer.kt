@@ -13,6 +13,9 @@ import com.example.url_checker.data.RoomLinkCheckRepository
 import com.example.url_checker.data.SettingsRepository
 import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,6 +43,10 @@ class AppContainer(context: Context) {
         override fun schedulePeriodicRecheck() {}
     }
 
+    // Work that must finish even if the user leaves the screen, like saving a cloud answer.
+    // SupervisorJob: one failed job does not cancel the others.
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     val linkCheckRepository: LinkCheckRepository = RoomLinkCheckRepository(
         dao = database.urlCheckDao(),
         settingsRepository = settingsRepository,
@@ -47,5 +54,6 @@ class AppContainer(context: Context) {
         cloudClassifier = FakeCloudClassifier(),
         networkMonitor = alwaysOnline,
         syncScheduler = noSync,
+        sendScope = appScope,
     )
 }
