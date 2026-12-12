@@ -23,13 +23,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.url_checker.data.AppState
+import com.example.url_checker.data.Settings
 import com.example.url_checker.ui.theme.UrlCheckerTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(state: AppState, onBack: () -> Unit) {
-    val s = state.settings
+fun SettingsScreen(
+    s: Settings,
+    onCloudConsentChange: (Boolean) -> Unit,
+    onAskBeforeCloudChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -51,9 +55,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     )
                 },
                 trailingContent = {
-                    Switch(checked = s.cloudConsent, onCheckedChange = {
-                        state.settings = s.copy(cloudConsent = it)
-                    })
+                    Switch(checked = s.cloudConsent, onCheckedChange = onCloudConsentChange)
                 },
             )
             ListItem(
@@ -65,7 +67,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     Switch(
                         checked = s.askBeforeCloud,
                         enabled = s.cloudConsent,
-                        onCheckedChange = { state.settings = s.copy(askBeforeCloud = it) },
+                        onCheckedChange = onAskBeforeCloudChange,
                     )
                 },
             )
@@ -86,19 +88,6 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     )
                 },
             )
-            HorizontalDivider()
-
-            SectionHeader("Prototype")
-            ListItem(
-                headlineContent = { Text("Simulate offline") },
-                supportingContent = { Text("Pretend there's no network: cloud checks are deferred.") },
-                trailingContent = {
-                    Switch(checked = s.simulateOffline, onCheckedChange = {
-                        state.settings = s.copy(simulateOffline = it)
-                        if (!it) state.retryPending()
-                    })
-                },
-            )
         }
     }
 }
@@ -113,5 +102,5 @@ private fun SectionHeader(text: String) {
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPreview() {
-    UrlCheckerTheme(dynamicColor = false) { SettingsScreen(AppState()) {} }
+    UrlCheckerTheme(dynamicColor = false) { SettingsScreen(Settings(), {}, {}, {}) }
 }

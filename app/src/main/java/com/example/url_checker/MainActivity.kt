@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.url_checker.data.AppState
 import com.example.url_checker.data.CheckSource
+import com.example.url_checker.ui.AppViewModel
 import com.example.url_checker.ui.ConsentScreen
 import com.example.url_checker.ui.HomeScreen
 import com.example.url_checker.ui.HomeViewModel
@@ -39,25 +41,32 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             UrlCheckerTheme {
-                val state = remember { AppState() }
+                val app: AppViewModel = viewModel(factory = AppViewModel.Factory)
+                val loaded by app.settings.collectAsStateWithLifecycle()
+                // DataStore answers in a few milliseconds. Until then show an empty screen,
+                // so a user who already answered never sees the consent screen flash.
+                val settings = loaded ?: return@UrlCheckerTheme Box(Modifier.fillMaxSize())
+
+                val state = remember { AppState() } // only the stats screen still uses it
                 val nav = rememberNavController()
                 // A link shared before the consent screen was answered waits until it is.
-                var pendingShare by remember { mutableStateOf(sharedText) }
+                // rememberSaveable, so it is not lost if the phone is rotated on the consent screen.
+                var pendingShare by rememberSaveable { mutableStateOf(sharedText) }
 
-                LaunchedEffect(state.settings.consentAsked) {
+                LaunchedEffect(settings.consentAsked) {
                     val text = pendingShare
-                    if (state.settings.consentAsked && text != null) {
+                    if (settings.consentAsked && text != null) {
                         pendingShare = null
                         val ids = repository.submit(text, CheckSource.SHARE_SHEET)
                         ids.firstOrNull()?.let { nav.navigate("result/$it") }
                     }
                 }
 
-                val start = remember { if (state.settings.consentAsked) "home" else "consent" }
+                val start = remember { if (settings.consentAsked) "home" else "consent" }
                 NavHost(nav, startDestination = start) {
                     composable("consent") {
                         ConsentScreen(onChoice = { allow ->
-                            state.completeConsent(allow)
+                            app.completeConsent(allow)
                             nav.navigate("home") { popUpTo("consent") { inclusive = true } }
                         })
                     }
@@ -102,7 +111,12 @@ class MainActivity : ComponentActivity() {
                         StatsScreen(state, onBack = { nav.popBackStack() })
                     }
                     composable("settings") {
-                        SettingsScreen(state, onBack = { nav.popBackStack() })
+                        SettingsScreen(
+                            s = settings,
+                            onCloudConsentChange = app::setCloudConsent,
+                            onAskBeforeCloudChange = app::setAskBeforeCloud,
+                            onBack = { nav.popBackStack() },
+                        )
                     }
                 }
             }
