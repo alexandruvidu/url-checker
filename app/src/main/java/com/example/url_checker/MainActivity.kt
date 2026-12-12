@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,32 +38,36 @@ import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val app: AppViewModel by viewModels { AppViewModel.Factory }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Text shared from SMS / WhatsApp / Mail via the share sheet (only on first creation).
-        val sharedText = if (savedInstanceState == null) intent.sharedText() else null
+        // Text shared from SMS / WhatsApp / Mail via the share sheet. Only on first creation,
+        // so the same share is not checked again after a rotation.
+        if (savedInstanceState == null) app.onShared(intent.sharedText())
         val repository = (application as LinkGuardApp).container.linkCheckRepository
 
         setContent {
             UrlCheckerTheme {
-                val app: AppViewModel = viewModel(factory = AppViewModel.Factory)
                 val loaded by app.settings.collectAsStateWithLifecycle()
                 // DataStore answers in a few milliseconds. Until then show an empty screen,
                 // so a user who already answered never sees the consent screen flash.
                 val settings = loaded ?: return@UrlCheckerTheme Box(Modifier.fillMaxSize())
 
                 val nav = rememberNavController()
-                // A link shared before the consent screen was answered waits until it is.
-                // rememberSaveable, so it is not lost if the phone is rotated on the consent screen.
-                var pendingShare by rememberSaveable { mutableStateOf(sharedText) }
+                val pendingShare by app.pendingShare.collectAsStateWithLifecycle()
 
-                LaunchedEffect(settings.consentAsked) {
+                // A link shared before the consent screen was answered waits until it is.
+                LaunchedEffect(settings.consentAsked, pendingShare) {
                     val text = pendingShare
                     if (settings.consentAsked && text != null) {
-                        pendingShare = null
                         val ids = repository.submit(text, CheckSource.SHARE_SHEET)
                         ids.firstOrNull()?.let { nav.navigate(ResultRoute(it)) }
+                        // Cleared only at the end: clearing it changes the key above, which would
+                        // cancel this effect in the middle of the check.
+                        app.onShareHandled()
                     }
                 }
 
@@ -127,6 +132,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // singleTop: a share while the app is already on top arrives here instead of opening a second copy.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        app.onShared(intent.sharedText())
     }
 }
 
