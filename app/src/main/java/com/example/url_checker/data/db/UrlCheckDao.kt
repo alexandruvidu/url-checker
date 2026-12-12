@@ -37,9 +37,15 @@ interface UrlCheckDao {
     @Query("SELECT * FROM url_checks WHERE decidedBy = 'CLOUD_PENDING_OFFLINE' ORDER BY checkedAt")
     suspend fun pendingCloud(): List<UrlCheckEntity>
 
-    /** Cloud SAFE verdicts checked before [before] (a timestamp in milliseconds), for the periodic re-check. */
-    @Query("SELECT * FROM url_checks WHERE decidedBy = 'CLOUD' AND verdict = 'SAFE' AND checkedAt < :before")
-    suspend fun staleCloudSafe(before: Long): List<UrlCheckEntity>
+    /**
+     * Cloud SAFE verdicts checked between [from] and [before] (timestamps in milliseconds), for the periodic
+     * re-check. The [from] limit stops the daily job from growing with the whole history.
+     */
+    @Query(
+        "SELECT * FROM url_checks WHERE decidedBy = 'CLOUD' AND verdict = 'SAFE' " +
+            "AND checkedAt >= :from AND checkedAt < :before",
+    )
+    suspend fun staleCloudSafe(from: Long, before: Long): List<UrlCheckEntity>
 
     @Query("DELETE FROM url_checks")
     suspend fun clear()
