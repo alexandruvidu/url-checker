@@ -9,7 +9,7 @@ enum class Verdict { SAFE, PHISHING, UNCERTAIN }
 enum class DecidedBy {
     /** urlbert-tiny on the phone was confident enough. */
     ON_DEVICE,
-    /** Escalated: cloud DistilBERT + threat lists + redirects + domain age. */
+    /** Escalated: checked against the cloud threat lists (Google Safe Browsing and URLhaus). */
     CLOUD,
     /** Needs the cloud; waiting for the user to approve exactly what will be sent. */
     CLOUD_AWAITING_APPROVAL,

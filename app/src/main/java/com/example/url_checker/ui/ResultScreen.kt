@@ -155,11 +155,11 @@ private fun ApprovalCard(check: UrlCheck, title: String, onApprove: () -> Unit, 
             Text(
                 when (check.escalation) {
                     EscalationReason.SHORTENER ->
-                        "This is a shortened link. Your phone can't see where it leads without opening it; " +
-                            "the server can follow the redirects safely."
+                        "This is a shortened link, so your phone can't tell where it leads without opening it. " +
+                            "The server can check it against threat lists."
                     else ->
                         "The on-device model rates this ${pct(check.localScore)} likely phishing, which is " +
-                            "too close to call. The server can check threat lists and the domain's age."
+                            "too close to call. The server can check it against threat lists."
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -221,7 +221,7 @@ private fun ModelSection(check: UrlCheck, settings: Settings) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        check.cloudScore?.let { ScoreBar("Cloud model (DistilBERT)", it, settings) }
+        check.cloudScore?.let { ScoreBar("Cloud score", it, settings) }
         HorizontalDivider()
         LabeledValue("On-device latency", "${check.localLatencyMs} ms")
         check.cloudLatencyMs?.let { LabeledValue("Cloud latency", "$it ms") }
