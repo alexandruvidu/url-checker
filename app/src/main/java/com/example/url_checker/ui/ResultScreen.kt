@@ -96,7 +96,7 @@ fun ResultScreen(
                 ApprovalCard(check, "You kept this link on your phone", onApproveCloud, onDecline = null)
             }
             if (check.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE) {
-                PendingBanner(offline = settings.simulateOffline, onRetry = onRetry)
+                PendingBanner(onRetry = onRetry)
             }
             if (check.decidedBy == DecidedBy.CLOUD_SKIPPED_NO_CONSENT) {
                 InfoCard(
@@ -182,7 +182,7 @@ private fun ApprovalCard(check: UrlCheck, title: String, onApprove: () -> Unit, 
 }
 
 @Composable
-private fun PendingBanner(offline: Boolean, onRetry: () -> Unit) {
+private fun PendingBanner(onRetry: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -196,10 +196,8 @@ private fun PendingBanner(offline: Boolean, onRetry: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            if (!offline) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onRetry) { Text("Retry now") }
-            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onRetry) { Text("Retry now") }
         }
     }
 }

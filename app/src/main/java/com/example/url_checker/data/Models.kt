@@ -71,8 +71,6 @@ data class Settings(
     val consentAsked: Boolean = false,
     /** Show the stripped link and wait for approval before each cloud check. */
     val askBeforeCloud: Boolean = true,
-    /** Prototype-only switch to fake airplane mode. */
-    val simulateOffline: Boolean = false,
     /** Below this the local model says SAFE. */
     val lowThreshold: Float = 0.15f,
     /** Above this the local model says PHISHING. */

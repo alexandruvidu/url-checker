@@ -32,9 +32,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.url_checker.data.AppState
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.data.DecidedBy
+import com.example.url_checker.data.FakeUrlChecker
 import com.example.url_checker.data.Stats
 import com.example.url_checker.data.computeStats
 import com.example.url_checker.ui.components.LabeledValue
@@ -45,8 +45,7 @@ import com.example.url_checker.ui.theme.UrlCheckerTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(state: AppState, onBack: () -> Unit) {
-    val stats = computeStats(state.history)
+fun StatsScreen(stats: Stats, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -214,5 +213,5 @@ private fun pct(f: Float) = "${(f * 100).toInt()}%"
 @Preview(showBackground = true)
 @Composable
 private fun StatsPreview() {
-    UrlCheckerTheme(dynamicColor = false) { StatsScreen(AppState()) {} }
+    UrlCheckerTheme(dynamicColor = false) { StatsScreen(computeStats(FakeUrlChecker.sampleHistory())) {} }
 }

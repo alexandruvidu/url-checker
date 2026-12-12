@@ -19,7 +19,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.url_checker.data.AppState
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.ui.AppViewModel
 import com.example.url_checker.ui.ConsentScreen
@@ -29,6 +28,7 @@ import com.example.url_checker.ui.ResultScreen
 import com.example.url_checker.ui.ResultViewModel
 import com.example.url_checker.ui.SettingsScreen
 import com.example.url_checker.ui.StatsScreen
+import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
 
 class MainActivity : ComponentActivity() {
@@ -47,7 +47,6 @@ class MainActivity : ComponentActivity() {
                 // so a user who already answered never sees the consent screen flash.
                 val settings = loaded ?: return@UrlCheckerTheme Box(Modifier.fillMaxSize())
 
-                val state = remember { AppState() } // only the stats screen still uses it
                 val nav = rememberNavController()
                 // A link shared before the consent screen was answered waits until it is.
                 // rememberSaveable, so it is not lost if the phone is rotated on the consent screen.
@@ -108,7 +107,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable("stats") {
-                        StatsScreen(state, onBack = { nav.popBackStack() })
+                        val vm: StatsViewModel = viewModel(factory = StatsViewModel.Factory)
+                        val stats by vm.stats.collectAsStateWithLifecycle()
+                        stats?.let { StatsScreen(it, onBack = { nav.popBackStack() }) }
                     }
                     composable("settings") {
                         SettingsScreen(
