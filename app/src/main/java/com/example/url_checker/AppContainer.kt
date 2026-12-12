@@ -5,8 +5,16 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.example.url_checker.data.DataStoreSettingsRepository
+import com.example.url_checker.data.FakeCloudClassifier
+import com.example.url_checker.data.FakeLocalClassifier
+import com.example.url_checker.data.LinkCheckRepository
+import com.example.url_checker.data.NetworkMonitor
+import com.example.url_checker.data.RoomLinkCheckRepository
 import com.example.url_checker.data.SettingsRepository
+import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Builds the app's shared objects once and hands them out (manual dependency injection).
@@ -22,4 +30,22 @@ class AppContainer(context: Context) {
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
 
     val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsDataStore)
+
+    // Stand-ins until Iulian's real network monitor and WorkManager scheduler are merged.
+    private val alwaysOnline = object : NetworkMonitor {
+        override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
+    }
+    private val noSync = object : SyncScheduler {
+        override fun scheduleCloudSync() {}
+        override fun schedulePeriodicRecheck() {}
+    }
+
+    val linkCheckRepository: LinkCheckRepository = RoomLinkCheckRepository(
+        dao = database.urlCheckDao(),
+        settingsRepository = settingsRepository,
+        localClassifier = FakeLocalClassifier(),
+        cloudClassifier = FakeCloudClassifier(),
+        networkMonitor = alwaysOnline,
+        syncScheduler = noSync,
+    )
 }

@@ -10,6 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -17,7 +22,9 @@ import com.example.url_checker.data.AppState
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.ui.ConsentScreen
 import com.example.url_checker.ui.HomeScreen
+import com.example.url_checker.ui.HomeViewModel
 import com.example.url_checker.ui.ResultScreen
+import com.example.url_checker.ui.ResultViewModel
 import com.example.url_checker.ui.SettingsScreen
 import com.example.url_checker.ui.StatsScreen
 import com.example.url_checker.ui.theme.UrlCheckerTheme
@@ -28,6 +35,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Text shared from SMS / WhatsApp / Mail via the share sheet (only on first creation).
         val sharedText = if (savedInstanceState == null) intent.sharedText() else null
+        val repository = (application as LinkGuardApp).container.linkCheckRepository
 
         setContent {
             UrlCheckerTheme {
@@ -40,8 +48,8 @@ class MainActivity : ComponentActivity() {
                     val text = pendingShare
                     if (state.settings.consentAsked && text != null) {
                         pendingShare = null
-                        val results = state.checkText(text, CheckSource.SHARE_SHEET)
-                        results.firstOrNull()?.let { nav.navigate("result/${it.id}") }
+                        val ids = repository.submit(text, CheckSource.SHARE_SHEET)
+                        ids.firstOrNull()?.let { nav.navigate("result/$it") }
                     }
                 }
 
@@ -54,23 +62,41 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     composable("home") {
+                        val vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
+                        val home by vm.uiState.collectAsStateWithLifecycle()
+                        // Open the result of a new check once, then tell the ViewModel it was handled.
+                        LaunchedEffect(home.openCheckId) {
+                            home.openCheckId?.let {
+                                nav.navigate("result/$it")
+                                vm.onCheckOpened()
+                            }
+                        }
                         HomeScreen(
-                            state = state,
+                            state = home,
+                            onDraftChange = vm::onDraftChange,
+                            onCheck = vm::check,
+                            onRetry = vm::retryPending,
+                            onClearHistory = vm::clearHistory,
                             onOpenCheck = { nav.navigate("result/$it") },
                             onOpenSettings = { nav.navigate("settings") },
                             onOpenStats = { nav.navigate("stats") },
                         )
                     }
-                    composable("result/{id}") { entry ->
-                        val id = entry.arguments?.getString("id")?.toLongOrNull()
-                        ResultScreen(
-                            check = id?.let(state::find),
-                            settings = state.settings,
-                            onBack = { nav.popBackStack() },
-                            onRetry = state::retryPending,
-                            onApproveCloud = { id?.let(state::approveCloud) },
-                            onDeclineCloud = { id?.let(state::declineCloud) },
-                        )
+                    composable("result/{id}") {
+                        val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
+                        val result by vm.uiState.collectAsStateWithLifecycle()
+                        if (result.loading) {
+                            Box(Modifier.fillMaxSize()) // Room answers in a few milliseconds.
+                        } else {
+                            ResultScreen(
+                                check = result.check,
+                                settings = result.settings,
+                                onBack = { nav.popBackStack() },
+                                onRetry = vm::retryPending,
+                                onApproveCloud = vm::approveCloud,
+                                onDeclineCloud = vm::declineCloud,
+                            )
+                        }
                     }
                     composable("stats") {
                         StatsScreen(state, onBack = { nav.popBackStack() })
