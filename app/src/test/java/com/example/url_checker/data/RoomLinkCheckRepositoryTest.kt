@@ -61,8 +61,11 @@ class RoomLinkCheckRepositoryTest {
         val sent = mutableListOf<String>()
         val failFor = mutableSetOf<String>()
         var verdict = Verdict.PHISHING
+        /** Runs while the cloud is "thinking", to look at the database at that moment. */
+        var whileWaiting: () -> Unit = {}
         override suspend fun classify(url: String): ClassifierResult {
             sent += url
+            whileWaiting()
             if (url in failFor) throw IOException("no answer")
             return ClassifierResult(score = null, verdict = verdict, latencyMs = 300)
         }
@@ -123,6 +126,18 @@ class RoomLinkCheckRepositoryTest {
         repo.approveCloud(id)
         assertEquals(DecidedBy.CLOUD, repo.only().decidedBy)
         assertEquals(listOf(unsureStripped), cloud.sent)
+    }
+
+    @Test
+    fun linkIsSavedBeforeTheCloudAnswers() = runBlocking {
+        var savedWhileWaiting: List<DecidedBy> = emptyList()
+        cloud.whileWaiting = { savedWhileWaiting = dao.rows.value.map { it.decidedBy } }
+
+        val repo = repository(consented)
+        repo.submit(unsureUrl, CheckSource.MANUAL)
+        // While the cloud was working, the check was already in the history, marked as queued.
+        assertEquals(listOf(DecidedBy.CLOUD_PENDING_OFFLINE), savedWhileWaiting)
+        assertEquals(DecidedBy.CLOUD, repo.only().decidedBy)
     }
 
     @Test

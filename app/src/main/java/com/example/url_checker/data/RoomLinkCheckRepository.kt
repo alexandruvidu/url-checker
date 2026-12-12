@@ -10,7 +10,7 @@ import java.io.IOException
 
 /**
  * Room is the single source of truth: every result is saved first, and the screens only watch the database.
- * The network never talks to the UI directly. It only updates rows here.
+ * The network never talks to the UI directly. A cloud answer only updates a row that is already saved.
  */
 class RoomLinkCheckRepository(
     private val dao: UrlCheckDao,
@@ -35,18 +35,20 @@ class RoomLinkCheckRepository(
             val local = checkOnDevice(url, source, settings, checkedAt)
             // If the user turned off "ask before each cloud check", every link counts as approved.
             if (local.escalation == EscalationReason.NONE) local
-            else tryCloud(local, settings, approved = !settings.askBeforeCloud)
+            else queueForCloud(local, settings, approved = !settings.askBeforeCloud)
         }
+        // 1. Save first: the history shows every link right away, and nothing is lost if the app is killed.
         val ids = dao.insertAll(checks.map { it.toEntity() })
-        scheduleSyncIfQueued(checks)
+        // 2. Then ask the cloud for the queued ones and update their rows.
+        sendQueued(checks.zip(ids) { check, id -> check.copy(id = id) })
         return ids
     }
 
     override suspend fun approveCloud(id: Long) {
         val check = dao.get(id)?.toModel() ?: return
-        val updated = tryCloud(check, settingsRepository.settings.first(), approved = true)
-        dao.update(updated.toEntity())
-        scheduleSyncIfQueued(listOf(updated))
+        val queued = queueForCloud(check, settingsRepository.settings.first(), approved = true)
+        dao.update(queued.toEntity())
+        sendQueued(listOf(queued))
     }
 
     override suspend fun declineCloud(id: Long) {
@@ -56,19 +58,17 @@ class RoomLinkCheckRepository(
 
     /**
      * Goes through the whole queue even if some checks fail, so one bad link does not block the others.
-     * Each check that gets an answer is saved right away. Returns false if any check is still queued,
-     * so the worker tries again later for those only.
+     * Returns false if any check is still queued, so the worker tries again later for those only.
      */
     override suspend fun retryPending(): Boolean {
         val settings = settingsRepository.settings.first()
-        var allDone = true
-        for (row in dao.pendingCloud()) {
-            // Consent is checked again here, in case the user turned it off while the check was queued.
-            val updated = tryCloud(row.toModel(), settings, approved = true)
-            dao.update(updated.toEntity())
-            if (updated.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE) allDone = false
+        val queue = dao.pendingCloud().map { row ->
+            // Consent is checked again, in case the user turned it off while the check was queued.
+            val check = queueForCloud(row.toModel(), settings, approved = true)
+            if (check.decidedBy != DecidedBy.CLOUD_PENDING_OFFLINE) dao.update(check.toEntity())
+            check
         }
-        return allDone
+        return sendQueued(queue)
     }
 
     override suspend fun recheckStale(olderThanMs: Long): List<UrlCheck> {
@@ -80,11 +80,8 @@ class RoomLinkCheckRepository(
         val changed = mutableListOf<UrlCheck>()
         for (row in dao.staleCloudSafe(from = time - RECHECK_WINDOW_MS, before = time - olderThanMs)) {
             val check = row.toModel()
-            val cloud = try {
-                cloudClassifier.classify(check.sanitizedUrl)
-            } catch (e: IOException) {
-                continue // No answer this time: keep the old verdict and try again on the next run.
-            }
+            // No answer this time: keep the old verdict and try again on the next run.
+            val cloud = askCloud(check) ?: continue
             if (cloud.verdict != check.verdict) {
                 val updated = check.withCloudResult(cloud)
                 dao.update(updated.toEntity())
@@ -120,19 +117,36 @@ class RoomLinkCheckRepository(
     }
 
     /**
-     * Sends the stripped link to the cloud if the rules allow it now. Otherwise it records why not
-     * (no consent, waiting for approval, offline). If the network fails, the check is queued
-     * instead of getting a made-up verdict.
+     * Marks a check that needs the cloud: either the reason it cannot be sent (no consent, waiting for the
+     * user's approval) or queued, which means it goes out as soon as the cloud can be reached.
      */
-    private suspend fun tryCloud(check: UrlCheck, settings: Settings, approved: Boolean): UrlCheck {
-        val blocked = CheckRules.blockedFromCloud(settings, approved, networkMonitor.isOnline.value)
-        if (blocked != null) return check.copy(decidedBy = blocked)
-        return try {
-            check.withCloudResult(cloudClassifier.classify(check.sanitizedUrl))
-        } catch (e: IOException) {
-            check.copy(decidedBy = DecidedBy.CLOUD_PENDING_OFFLINE)
+    private fun queueForCloud(check: UrlCheck, settings: Settings, approved: Boolean): UrlCheck =
+        check.copy(
+            decidedBy = CheckRules.blockedFromCloud(settings, approved, networkMonitor.isOnline.value)
+                ?: DecidedBy.CLOUD_PENDING_OFFLINE,
+        )
+
+    /**
+     * Asks the cloud for every queued check and saves each answer right away. Checks without an answer
+     * (offline or the call failed) stay queued and a sync is scheduled. Returns true if nothing is left.
+     */
+    private suspend fun sendQueued(checks: List<UrlCheck>): Boolean {
+        var allDone = true
+        for (check in checks.filter { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }) {
+            val cloud = if (networkMonitor.isOnline.value) askCloud(check) else null
+            if (cloud != null) dao.update(check.withCloudResult(cloud).toEntity()) else allDone = false
         }
+        if (!allDone) syncScheduler.scheduleCloudSync()
+        return allDone
     }
+
+    /** Sends only the stripped link. Null means no answer, so the caller never shows a made-up verdict. */
+    private suspend fun askCloud(check: UrlCheck): ClassifierResult? =
+        try {
+            cloudClassifier.classify(check.sanitizedUrl)
+        } catch (e: IOException) {
+            null
+        }
 
     private fun UrlCheck.withCloudResult(cloud: ClassifierResult) = copy(
         cloudScore = cloud.score,
@@ -142,10 +156,6 @@ class RoomLinkCheckRepository(
         finalUrl = cloud.finalUrl,
         cloudLatencyMs = cloud.latencyMs,
     )
-
-    private fun scheduleSyncIfQueued(checks: List<UrlCheck>) {
-        if (checks.any { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }) syncScheduler.scheduleCloudSync()
-    }
 
     private companion object {
         /** Only links checked in the last 30 days are re-checked, so the daily job stays small. */
