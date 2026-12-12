@@ -7,6 +7,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.toRoute
 import com.example.url_checker.LinkGuardApp
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.Settings
@@ -32,7 +33,7 @@ class ResultViewModel(
 ) : ViewModel() {
 
     // The id comes from the navigation route, which Android saves, so it survives process death too.
-    private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
+    private val id: Long = savedState.toRoute<ResultRoute>().id
 
     val uiState: StateFlow<ResultUiState> =
         combine(repository.check(id), settingsRepository.settings) { check, settings ->

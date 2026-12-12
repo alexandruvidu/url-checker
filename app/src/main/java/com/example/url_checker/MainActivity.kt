@@ -21,12 +21,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.ui.AppViewModel
+import com.example.url_checker.ui.ConsentRoute
 import com.example.url_checker.ui.ConsentScreen
+import com.example.url_checker.ui.HomeRoute
 import com.example.url_checker.ui.HomeScreen
 import com.example.url_checker.ui.HomeViewModel
+import com.example.url_checker.ui.ResultRoute
 import com.example.url_checker.ui.ResultScreen
 import com.example.url_checker.ui.ResultViewModel
+import com.example.url_checker.ui.SettingsRoute
 import com.example.url_checker.ui.SettingsScreen
+import com.example.url_checker.ui.StatsRoute
 import com.example.url_checker.ui.StatsScreen
 import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
@@ -57,25 +62,25 @@ class MainActivity : ComponentActivity() {
                     if (settings.consentAsked && text != null) {
                         pendingShare = null
                         val ids = repository.submit(text, CheckSource.SHARE_SHEET)
-                        ids.firstOrNull()?.let { nav.navigate("result/$it") }
+                        ids.firstOrNull()?.let { nav.navigate(ResultRoute(it)) }
                     }
                 }
 
-                val start = remember { if (settings.consentAsked) "home" else "consent" }
+                val start: Any = remember { if (settings.consentAsked) HomeRoute else ConsentRoute }
                 NavHost(nav, startDestination = start) {
-                    composable("consent") {
+                    composable<ConsentRoute> {
                         ConsentScreen(onChoice = { allow ->
                             app.completeConsent(allow)
-                            nav.navigate("home") { popUpTo("consent") { inclusive = true } }
+                            nav.navigate(HomeRoute) { popUpTo<ConsentRoute> { inclusive = true } }
                         })
                     }
-                    composable("home") {
+                    composable<HomeRoute> {
                         val vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
                         val home by vm.uiState.collectAsStateWithLifecycle()
                         // Open the result of a new check once, then tell the ViewModel it was handled.
                         LaunchedEffect(home.openCheckId) {
                             home.openCheckId?.let {
-                                nav.navigate("result/$it")
+                                nav.navigate(ResultRoute(it))
                                 vm.onCheckOpened()
                             }
                         }
@@ -85,12 +90,12 @@ class MainActivity : ComponentActivity() {
                             onCheck = vm::check,
                             onRetry = vm::retryPending,
                             onClearHistory = vm::clearHistory,
-                            onOpenCheck = { nav.navigate("result/$it") },
-                            onOpenSettings = { nav.navigate("settings") },
-                            onOpenStats = { nav.navigate("stats") },
+                            onOpenCheck = { nav.navigate(ResultRoute(it)) },
+                            onOpenSettings = { nav.navigate(SettingsRoute) },
+                            onOpenStats = { nav.navigate(StatsRoute) },
                         )
                     }
-                    composable("result/{id}") {
+                    composable<ResultRoute> {
                         val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
                         val result by vm.uiState.collectAsStateWithLifecycle()
                         if (result.loading) {
@@ -106,12 +111,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    composable("stats") {
+                    composable<StatsRoute> {
                         val vm: StatsViewModel = viewModel(factory = StatsViewModel.Factory)
                         val stats by vm.stats.collectAsStateWithLifecycle()
                         stats?.let { StatsScreen(it, onBack = { nav.popBackStack() }) }
                     }
-                    composable("settings") {
+                    composable<SettingsRoute> {
                         SettingsScreen(
                             s = settings,
                             onCloudConsentChange = app::setCloudConsent,
