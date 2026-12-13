@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.example.url_checker.data.DataStoreSettingsRepository
-import com.example.url_checker.data.FakeCloudClassifier
 import com.example.url_checker.data.FakeLocalClassifier
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.NetworkMonitor
@@ -13,6 +12,7 @@ import com.example.url_checker.data.RoomLinkCheckRepository
 import com.example.url_checker.data.SettingsRepository
 import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
+import com.example.url_checker.data.remote.RemoteModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
         dao = database.urlCheckDao(),
         settingsRepository = settingsRepository,
         localClassifier = FakeLocalClassifier(),
-        cloudClassifier = FakeCloudClassifier(),
+        cloudClassifier = RemoteModule.cloudClassifier(),
         networkMonitor = alwaysOnline,
         syncScheduler = noSync,
         sendScope = appScope,
