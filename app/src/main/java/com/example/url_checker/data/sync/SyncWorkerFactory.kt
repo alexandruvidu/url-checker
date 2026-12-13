@@ -8,7 +8,7 @@ import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.NetworkMonitor
 
 /**
- * Lets WorkManager create our workers with what they need (WorkManager can only call a
+ * Lets WorkManager create our workers with what they need (repository, network monitor, notifier) (WorkManager can only call a
  * (Context, WorkerParameters) constructor on its own). [repository] is only called when a
  * worker actually runs, so the database is not opened just to build the factory.
  *
@@ -23,6 +23,7 @@ import com.example.url_checker.data.NetworkMonitor
 class SyncWorkerFactory(
     private val repository: () -> LinkCheckRepository,
     private val networkMonitor: () -> NetworkMonitor,
+    private val notifier: () -> SyncNotifier,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -30,8 +31,8 @@ class SyncWorkerFactory(
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
-        CloudSyncWorker::class.java.name -> CloudSyncWorker(appContext, workerParameters, repository(), networkMonitor())
-        RecheckWorker::class.java.name -> RecheckWorker(appContext, workerParameters, repository())
+        CloudSyncWorker::class.java.name -> CloudSyncWorker(appContext, workerParameters, repository(), networkMonitor(), notifier())
+        RecheckWorker::class.java.name -> RecheckWorker(appContext, workerParameters, repository(), notifier())
         // Not ours: let WorkManager's default factory handle it.
         else -> null
     }

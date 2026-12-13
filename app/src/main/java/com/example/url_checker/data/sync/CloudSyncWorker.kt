@@ -6,7 +6,9 @@ import androidx.work.WorkerParameters
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.NetworkMonitor
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -18,12 +20,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * forever would only drain the battery. The checks then stay queued (never get a made-up verdict),
  * and the next [WorkManagerSyncScheduler.scheduleCloudSync] call or the daily [RecheckWorker]
  * picks them up again.
+ *
+ * When some queued checks got their answer, it tells the user with a notification, since they may
+ * have left the app long ago. Checks still queued are not mentioned: they stay in the history.
  */
 class CloudSyncWorker(
     context: Context,
     params: WorkerParameters,
     private val repository: LinkCheckRepository,
     private val networkMonitor: NetworkMonitor,
+    private val notifier: SyncNotifier,
     /** How long to wait for the monitor to agree that we are online. */
     private val networkWaitMs: Long = NETWORK_WAIT_MS,
 ) : CoroutineWorker(context, params) {
@@ -35,17 +41,49 @@ class CloudSyncWorker(
         // an attempt. If it never comes, go on anyway: the checks just stay queued.
         withTimeoutOrNull(networkWaitMs) { networkMonitor.isOnline.first { it } }
 
+        // Every check seen in the queue during this run, so the notification covers them all.
+        val queued = queuedIds().toMutableSet()
+        try {
+            return sendQueue(queued)
+        } finally {
+            // Also when WorkManager stops us midway (e.g. the network drops): answers saved in an
+            // earlier round are no longer queued, so the next run would never announce them.
+            withContext(NonCancellable) { announce(queued) }
+        }
+    }
+
+    private suspend fun sendQueue(queued: MutableSet<Long>): Result {
         repeat(MAX_ROUNDS) {
-            if (!repository.retryPending()) return retryOrGiveUp()
+            val queueEmptied = repository.retryPending()
+            // Right away after each round, in case the process is killed before the next one.
+            announce(queued)
+            if (!queueEmptied) return retryOrGiveUp()
             // A check queued while we were sending is not covered by the scheduler (KEEP ignores
             // calls while this job runs), so look again before saying we are done.
-            if (!hasQueuedChecks()) return Result.success()
+            val stillQueued = queuedIds()
+            if (stillQueued.isEmpty()) return Result.success()
+            queued += stillQueued
         }
         return retryOrGiveUp()
     }
 
-    private suspend fun hasQueuedChecks() =
-        repository.history.first().any { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }
+    private var announced: SyncOutcome? = null
+
+    /**
+     * Tells the notifier what was answered so far, only if something changed since last time
+     * (Android drops notification updates that come too fast). Repeating it would be harmless anyway:
+     * the summary is replaced, and each phishing alert is updated, not shown twice.
+     */
+    private suspend fun announce(queued: Set<Long>) {
+        if (queued.isEmpty()) return
+        val outcome = SyncOutcome.of(queued, repository.history.first())
+        if (outcome == announced) return
+        announced = outcome
+        notifier.syncFinished(outcome)
+    }
+
+    private suspend fun queuedIds(): Set<Long> =
+        repository.history.first().filter { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }.map { it.id }.toSet()
 
     // runAttemptCount is 0 on the first run.
     private fun retryOrGiveUp() = if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure()

@@ -22,14 +22,18 @@ class FakeLinkCheckRepository(var queueEmptied: Boolean = true) : LinkCheckRepos
     val calls = mutableListOf<String>()
     val rows = MutableStateFlow<List<UrlCheck>>(emptyList())
     var onRetry: (suspend FakeLinkCheckRepository.() -> Boolean)? = null
+    var recheckAnswer: List<UrlCheck> = emptyList()
 
     fun queue(id: Long) {
         rows.value = rows.value + check(id, DecidedBy.CLOUD_PENDING_OFFLINE)
     }
 
-    fun sendQueue() {
+    /** The cloud answers every queued check; ids in [phishing] come back as PHISHING, the rest SAFE. */
+    fun sendQueue(phishing: Set<Long> = emptySet(), only: Set<Long>? = null) {
         rows.value = rows.value.map {
-            if (it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE) it.copy(decidedBy = DecidedBy.CLOUD) else it
+            if (it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE && (only == null || it.id in only)) {
+                it.copy(decidedBy = DecidedBy.CLOUD, verdict = if (it.id in phishing) Verdict.PHISHING else Verdict.SAFE)
+            } else it
         }
     }
 
@@ -44,7 +48,7 @@ class FakeLinkCheckRepository(var queueEmptied: Boolean = true) : LinkCheckRepos
     override suspend fun recheckStale(olderThanMs: Long): List<UrlCheck> {
         recheckAges = recheckAges + olderThanMs
         calls += "recheckStale"
-        return emptyList()
+        return recheckAnswer
     }
 
     override val history: Flow<List<UrlCheck>> = rows
@@ -66,4 +70,11 @@ class FakeLinkCheckRepository(var queueEmptied: Boolean = true) : LinkCheckRepos
 
 class FakeNetworkMonitor(online: Boolean = true) : NetworkMonitor {
     override val isOnline = MutableStateFlow(online)
+}
+
+class FakeNotifier : SyncNotifier {
+    val synced: MutableList<SyncOutcome> = java.util.Collections.synchronizedList(mutableListOf())
+    val flagged = mutableListOf<List<UrlCheck>>()
+    override fun syncFinished(outcome: SyncOutcome) { synced += outcome }
+    override fun linksFlagged(checks: List<UrlCheck>) { flagged += checks }
 }

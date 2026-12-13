@@ -30,7 +30,7 @@ class WorkManagerSyncSchedulerTest {
     @Before
     fun setUp() {
         val config = Configuration.Builder()
-            .setWorkerFactory(SyncWorkerFactory({ repository }, { FakeNetworkMonitor() }))
+            .setWorkerFactory(SyncWorkerFactory({ repository }, { FakeNetworkMonitor() }, { FakeNotifier() }))
             .setExecutor(SynchronousExecutor())
             .build()
         WorkManagerTestInitHelper.initializeTestWorkManager(context, config)
