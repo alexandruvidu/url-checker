@@ -11,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.url_checker.R
 import com.example.url_checker.data.UrlCheck
-import java.net.URI
 
 /**
  * Shows the background results as notifications, in two channels so the user can turn them off separately:
@@ -41,34 +40,51 @@ class AndroidSyncNotifier(context: Context) : SyncNotifier {
         )
     }
 
+    /**
+     * The summary has one fixed id, so a newer sync replaces the older summary. That is fine because
+     * it never carries the only warning: each phishing link also gets its own alert, see [alert].
+     */
     override fun syncFinished(outcome: SyncOutcome) {
         if (outcome.checked == 0) return
         val res = context.resources
-        val text = if (outcome.phishing > 0) {
-            res.getQuantityString(R.plurals.sync_phishing, outcome.phishing, outcome.phishing)
+        val text = if (outcome.phishing.isNotEmpty()) {
+            res.getQuantityString(R.plurals.sync_phishing, outcome.phishing.size, outcome.phishing.size)
         } else {
             context.getString(R.string.sync_none_phishing)
         }
         show(
+            null,
             SYNC_NOTIFICATION_ID,
             NotificationCompat.Builder(context, SYNC_CHANNEL)
                 .setContentTitle(res.getQuantityString(R.plurals.sync_title, outcome.checked, outcome.checked))
                 .setContentText(text)
-                .setPriority(NotificationCompat.PRIORITY_LOW),
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOnlyAlertOnce(true),
         )
+        outcome.phishing.forEach { alert(it, R.string.alert_sync_title) }
     }
 
     override fun linksFlagged(checks: List<UrlCheck>) {
-        if (checks.isEmpty()) return
-        // Only the domain, never the full link: notifications can show on the lock screen.
-        val hosts = checks.map { host(it.sanitizedUrl) }.distinct().joinToString()
+        checks.forEach { alert(it, R.string.alert_flagged_title) }
+    }
+
+    /**
+     * One alert per check (tagged with its id), so a new alert never replaces an older one the user
+     * has not seen. Posting again for the same check only updates it, silently.
+     */
+    private fun alert(check: UrlCheck, title: Int) {
+        val domain = domainOf(check.sanitizedUrl)
+        val text = if (domain != null) context.getString(R.string.alert_text, domain)
+        else context.getString(R.string.alert_text_no_domain)
         show(
+            ALERT_TAG_PREFIX + check.id,
             ALERT_NOTIFICATION_ID,
             NotificationCompat.Builder(context, ALERT_CHANNEL)
-                .setContentTitle(context.resources.getQuantityString(R.plurals.flagged_title, checks.size, checks.size))
-                .setContentText(context.getString(R.string.flagged_text, hosts))
+                .setContentTitle(context.getString(title))
+                .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_STATUS),
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setOnlyAlertOnce(true),
         )
     }
 
@@ -80,14 +96,14 @@ class AndroidSyncNotifier(context: Context) : SyncNotifier {
     }
 
     @SuppressLint("MissingPermission") // checked in canNotify()
-    private fun show(id: Int, builder: NotificationCompat.Builder) {
+    private fun show(tag: String?, id: Int, builder: NotificationCompat.Builder) {
         if (!canNotify()) return
         val notification = builder
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .build()
-        manager.notify(id, notification)
+        manager.notify(tag, id, notification)
     }
 
     /** Tapping the notification opens the app, where the history shows the new verdicts. */
@@ -96,13 +112,13 @@ class AndroidSyncNotifier(context: Context) : SyncNotifier {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun host(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
-
     companion object {
         const val SYNC_CHANNEL = "background_checks"
         const val ALERT_CHANNEL = "phishing_alerts"
-        // One id each: a newer notification replaces the older one instead of piling up.
+        /** The sync summary: a newer one replaces the older one instead of piling up. */
         const val SYNC_NOTIFICATION_ID = 1
+        /** Alerts are told apart by their tag ([ALERT_TAG_PREFIX] + check id), so they never replace each other. */
         const val ALERT_NOTIFICATION_ID = 2
+        const val ALERT_TAG_PREFIX = "phishing-"
     }
 }

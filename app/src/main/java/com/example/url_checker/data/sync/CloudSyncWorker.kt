@@ -6,7 +6,9 @@ import androidx.work.WorkerParameters
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.NetworkMonitor
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -41,14 +43,21 @@ class CloudSyncWorker(
 
         // Every check seen in the queue during this run, so the notification covers them all.
         val queued = queuedIds().toMutableSet()
-        val result = sendQueue(queued)
-        if (queued.isNotEmpty()) notifier.syncFinished(SyncOutcome.of(queued, repository.history.first()))
-        return result
+        try {
+            return sendQueue(queued)
+        } finally {
+            // Also when WorkManager stops us midway (e.g. the network drops): answers saved in an
+            // earlier round are no longer queued, so the next run would never announce them.
+            withContext(NonCancellable) { announce(queued) }
+        }
     }
 
     private suspend fun sendQueue(queued: MutableSet<Long>): Result {
         repeat(MAX_ROUNDS) {
-            if (!repository.retryPending()) return retryOrGiveUp()
+            val queueEmptied = repository.retryPending()
+            // Right away after each round, in case the process is killed before the next one.
+            announce(queued)
+            if (!queueEmptied) return retryOrGiveUp()
             // A check queued while we were sending is not covered by the scheduler (KEEP ignores
             // calls while this job runs), so look again before saying we are done.
             val stillQueued = queuedIds()
@@ -56,6 +65,21 @@ class CloudSyncWorker(
             queued += stillQueued
         }
         return retryOrGiveUp()
+    }
+
+    private var announced: SyncOutcome? = null
+
+    /**
+     * Tells the notifier what was answered so far, only if something changed since last time
+     * (Android drops notification updates that come too fast). Repeating it would be harmless anyway:
+     * the summary is replaced, and each phishing alert is updated, not shown twice.
+     */
+    private suspend fun announce(queued: Set<Long>) {
+        if (queued.isEmpty()) return
+        val outcome = SyncOutcome.of(queued, repository.history.first())
+        if (outcome == announced) return
+        announced = outcome
+        notifier.syncFinished(outcome)
     }
 
     private suspend fun queuedIds(): Set<Long> =

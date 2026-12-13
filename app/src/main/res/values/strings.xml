@@ -6,7 +6,7 @@
     <string name="channel_sync_name">Background checks</string>
     <string name="channel_sync_description">When links that were waiting for the network have been checked</string>
     <string name="channel_alert_name">Phishing alerts</string>
-    <string name="channel_alert_description">When a link you checked earlier is now listed as phishing</string>
+    <string name="channel_alert_description">When a link you checked looks like phishing, now or after a later re-check</string>
     <plurals name="sync_title">
         <item quantity="one">%d waiting link checked</item>
         <item quantity="other">%d waiting links checked</item>
@@ -16,9 +16,8 @@
         <item quantity="other">%d look like phishing. Tap to see them.</item>
     </plurals>
     <string name="sync_none_phishing">None of them look like phishing.</string>
-    <plurals name="flagged_title">
-        <item quantity="one">A link you checked is now flagged as phishing</item>
-        <item quantity="other">%d links you checked are now flagged as phishing</item>
-    </plurals>
-    <string name="flagged_text">Don\'t open it: %1$s</string>
+    <string name="alert_sync_title">A link you checked looks like phishing</string>
+    <string name="alert_flagged_title">A link you checked is now flagged as phishing</string>
+    <string name="alert_text">Don\'t open it: %1$s</string>
+    <string name="alert_text_no_domain">Don\'t open it. Tap to see which link.</string>
 </resources>

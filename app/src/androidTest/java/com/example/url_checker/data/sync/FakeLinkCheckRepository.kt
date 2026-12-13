@@ -73,7 +73,7 @@ class FakeNetworkMonitor(online: Boolean = true) : NetworkMonitor {
 }
 
 class FakeNotifier : SyncNotifier {
-    val synced = mutableListOf<SyncOutcome>()
+    val synced: MutableList<SyncOutcome> = java.util.Collections.synchronizedList(mutableListOf())
     val flagged = mutableListOf<List<UrlCheck>>()
     override fun syncFinished(outcome: SyncOutcome) { synced += outcome }
     override fun linksFlagged(checks: List<UrlCheck>) { flagged += checks }
