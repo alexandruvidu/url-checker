@@ -96,7 +96,7 @@ fun ResultScreen(
                 ApprovalCard(check, "You kept this link on your phone", onApproveCloud, onDecline = null)
             }
             if (check.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE) {
-                PendingBanner(offline = settings.simulateOffline, onRetry = onRetry)
+                PendingBanner(onRetry = onRetry)
             }
             if (check.decidedBy == DecidedBy.CLOUD_SKIPPED_NO_CONSENT) {
                 InfoCard(
@@ -155,11 +155,11 @@ private fun ApprovalCard(check: UrlCheck, title: String, onApprove: () -> Unit, 
             Text(
                 when (check.escalation) {
                     EscalationReason.SHORTENER ->
-                        "This is a shortened link. Your phone can't see where it leads without opening it; " +
-                            "the server can follow the redirects safely."
+                        "This is a shortened link, so your phone can't tell where it leads without opening it. " +
+                            "The server can check it against threat lists."
                     else ->
                         "The on-device model rates this ${pct(check.localScore)} likely phishing, which is " +
-                            "too close to call. The server can check threat lists and the domain's age."
+                            "too close to call. The server can check it against threat lists."
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -182,7 +182,7 @@ private fun ApprovalCard(check: UrlCheck, title: String, onApprove: () -> Unit, 
 }
 
 @Composable
-private fun PendingBanner(offline: Boolean, onRetry: () -> Unit) {
+private fun PendingBanner(onRetry: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -196,10 +196,8 @@ private fun PendingBanner(offline: Boolean, onRetry: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
-            if (!offline) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onRetry) { Text("Retry now") }
-            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onRetry) { Text("Retry now") }
         }
     }
 }
@@ -223,7 +221,7 @@ private fun ModelSection(check: UrlCheck, settings: Settings) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        check.cloudScore?.let { ScoreBar("Cloud model (DistilBERT)", it, settings) }
+        check.cloudScore?.let { ScoreBar("Cloud score", it, settings) }
         HorizontalDivider()
         LabeledValue("On-device latency", "${check.localLatencyMs} ms")
         check.cloudLatencyMs?.let { LabeledValue("Cloud latency", "$it ms") }

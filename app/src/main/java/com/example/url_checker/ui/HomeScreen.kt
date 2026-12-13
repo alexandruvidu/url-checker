@@ -30,19 +30,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.url_checker.data.AppState
-import com.example.url_checker.data.CheckSource
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.FakeUrlChecker
+import com.example.url_checker.data.UrlCheck
 import com.example.url_checker.data.Verdict
 import com.example.url_checker.ui.components.CheckRow
 import com.example.url_checker.ui.theme.UrlCheckerTheme
@@ -50,13 +45,15 @@ import com.example.url_checker.ui.theme.UrlCheckerTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    state: AppState,
+    state: HomeUiState,
+    onDraftChange: (String) -> Unit,
+    onCheck: () -> Unit,
+    onRetry: () -> Unit,
+    onClearHistory: () -> Unit,
     onOpenCheck: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
-    var noUrlFound by remember { mutableStateOf(false) }
     val pending = state.history.count { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }
 
     Scaffold(
@@ -80,29 +77,22 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it; noUrlFound = false },
+                        value = state.draft,
+                        onValueChange = onDraftChange,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Message or URL") },
                         placeholder = { Text("e.g. Coletul tău e blocat: http://...") },
                         minLines = 2,
                         maxLines = 5,
-                        isError = noUrlFound,
-                        supportingText = if (noUrlFound) {
+                        isError = state.noUrlFound,
+                        supportingText = if (state.noUrlFound) {
                             { Text("No link found in this text") }
                         } else null,
                     )
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = {
-                            val results = state.checkText(input, CheckSource.MANUAL)
-                            if (results.isEmpty()) noUrlFound = true
-                            else {
-                                input = ""
-                                onOpenCheck(results.first().id)
-                            }
-                        },
-                        enabled = input.isNotBlank(),
+                        onClick = onCheck,
+                        enabled = state.draft.isNotBlank() && !state.isChecking,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Search, null)
@@ -112,7 +102,7 @@ fun HomeScreen(
                 }
             }
 
-            item { StatusCard(state, pending, onOpenStats) }
+            item { StatusCard(state.history, pending, onRetry, onOpenStats) }
 
             item {
                 Row(
@@ -126,7 +116,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                     if (state.history.isNotEmpty()) {
-                        TextButton(onClick = state::clearHistory) { Text("Clear") }
+                        TextButton(onClick = onClearHistory) { Text("Clear") }
                     }
                 }
             }
@@ -150,10 +140,10 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StatusCard(state: AppState, pending: Int, onOpenStats: () -> Unit) {
-    val total = state.history.size
-    val phishing = state.history.count { it.verdict == Verdict.PHISHING }
-    val cloud = state.history.count { it.decidedBy == DecidedBy.CLOUD }
+private fun StatusCard(history: List<UrlCheck>, pending: Int, onRetry: () -> Unit, onOpenStats: () -> Unit) {
+    val total = history.size
+    val phishing = history.count { it.verdict == Verdict.PHISHING }
+    val cloud = history.count { it.decidedBy == DecidedBy.CLOUD }
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -167,23 +157,16 @@ private fun StatusCard(state: AppState, pending: Int, onOpenStats: () -> Unit) {
             TextButton(onClick = onOpenStats, modifier = Modifier.align(Alignment.End)) {
                 Text("See all statistics")
             }
-            if (state.settings.simulateOffline || pending > 0) {
+            if (pending > 0) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Info, null, Modifier.padding(end = 8.dp))
                     Text(
-                        when {
-                            state.settings.simulateOffline && pending > 0 ->
-                                "Offline. $pending link(s) waiting for the cloud check."
-                            state.settings.simulateOffline -> "Offline. Only on-device checks are available."
-                            else -> "$pending link(s) still need a cloud check."
-                        },
+                        "$pending link(s) still need a cloud check.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    if (!state.settings.simulateOffline && pending > 0) {
-                        TextButton(onClick = state::retryPending) { Text("Retry") }
-                    }
+                    TextButton(onClick = onRetry) { Text("Retry") }
                 }
             }
         }
@@ -201,5 +184,7 @@ private fun Stat(value: String, label: String) {
 @Preview(showBackground = true)
 @Composable
 private fun HomePreview() {
-    UrlCheckerTheme(dynamicColor = false) { HomeScreen(AppState(), {}, {}, {}) }
+    UrlCheckerTheme(dynamicColor = false) {
+        HomeScreen(HomeUiState(history = FakeUrlChecker.sampleHistory()), {}, {}, {}, {}, {}, {}, {})
+    }
 }

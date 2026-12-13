@@ -72,7 +72,7 @@ fun ConsentScreen(onChoice: (allowCloud: Boolean) -> Unit) {
                 Icons.AutoMirrored.Filled.Send,
                 "Sometimes, a second opinion",
                 "If the model is unsure, or the link is shortened (bit.ly…), Link Guard can ask our server. " +
-                    "It checks threat lists, follows redirects and looks up the domain's age.",
+                    "It checks the link against two threat lists, Google Safe Browsing and URLhaus.",
             )
             Point(
                 Icons.Filled.Close,

@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor) // only switched on in debug builds, see RemoteModule
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

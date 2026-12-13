@@ -5,82 +5,139 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.url_checker.data.AppState
 import com.example.url_checker.data.CheckSource
+import com.example.url_checker.ui.AppViewModel
+import com.example.url_checker.ui.ConsentRoute
 import com.example.url_checker.ui.ConsentScreen
+import com.example.url_checker.ui.HomeRoute
 import com.example.url_checker.ui.HomeScreen
+import com.example.url_checker.ui.HomeViewModel
+import com.example.url_checker.ui.ResultRoute
 import com.example.url_checker.ui.ResultScreen
+import com.example.url_checker.ui.ResultViewModel
+import com.example.url_checker.ui.SettingsRoute
 import com.example.url_checker.ui.SettingsScreen
+import com.example.url_checker.ui.StatsRoute
 import com.example.url_checker.ui.StatsScreen
+import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val app: AppViewModel by viewModels { AppViewModel.Factory }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Text shared from SMS / WhatsApp / Mail via the share sheet (only on first creation).
-        val sharedText = if (savedInstanceState == null) intent.sharedText() else null
+        // Text shared from SMS / WhatsApp / Mail via the share sheet. Only on first creation,
+        // so the same share is not checked again after a rotation.
+        if (savedInstanceState == null) app.onShared(intent.sharedText())
+        val repository = (application as LinkGuardApp).container.linkCheckRepository
 
         setContent {
             UrlCheckerTheme {
-                val state = remember { AppState() }
-                val nav = rememberNavController()
-                // A link shared before the consent screen was answered waits until it is.
-                var pendingShare by remember { mutableStateOf(sharedText) }
+                val loaded by app.settings.collectAsStateWithLifecycle()
+                // DataStore answers in a few milliseconds. Until then show an empty screen,
+                // so a user who already answered never sees the consent screen flash.
+                val settings = loaded ?: return@UrlCheckerTheme Box(Modifier.fillMaxSize())
 
-                LaunchedEffect(state.settings.consentAsked) {
+                val nav = rememberNavController()
+                val pendingShare by app.pendingShare.collectAsStateWithLifecycle()
+
+                // A link shared before the consent screen was answered waits until it is.
+                LaunchedEffect(settings.consentAsked, pendingShare) {
                     val text = pendingShare
-                    if (state.settings.consentAsked && text != null) {
-                        pendingShare = null
-                        val results = state.checkText(text, CheckSource.SHARE_SHEET)
-                        results.firstOrNull()?.let { nav.navigate("result/${it.id}") }
+                    if (settings.consentAsked && text != null) {
+                        val ids = repository.submit(text, CheckSource.SHARE_SHEET)
+                        ids.firstOrNull()?.let { nav.navigate(ResultRoute(it)) }
+                        // Cleared only at the end: clearing it changes the key above, which would
+                        // cancel this effect in the middle of the check.
+                        app.onShareHandled()
                     }
                 }
 
-                val start = remember { if (state.settings.consentAsked) "home" else "consent" }
+                val start: Any = remember { if (settings.consentAsked) HomeRoute else ConsentRoute }
                 NavHost(nav, startDestination = start) {
-                    composable("consent") {
+                    composable<ConsentRoute> {
                         ConsentScreen(onChoice = { allow ->
-                            state.completeConsent(allow)
-                            nav.navigate("home") { popUpTo("consent") { inclusive = true } }
+                            app.completeConsent(allow)
+                            nav.navigate(HomeRoute) { popUpTo<ConsentRoute> { inclusive = true } }
                         })
                     }
-                    composable("home") {
+                    composable<HomeRoute> {
+                        val vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
+                        val home by vm.uiState.collectAsStateWithLifecycle()
+                        // Open the result of a new check once, then tell the ViewModel it was handled.
+                        LaunchedEffect(home.openCheckId) {
+                            home.openCheckId?.let {
+                                nav.navigate(ResultRoute(it))
+                                vm.onCheckOpened()
+                            }
+                        }
                         HomeScreen(
-                            state = state,
-                            onOpenCheck = { nav.navigate("result/$it") },
-                            onOpenSettings = { nav.navigate("settings") },
-                            onOpenStats = { nav.navigate("stats") },
+                            state = home,
+                            onDraftChange = vm::onDraftChange,
+                            onCheck = vm::check,
+                            onRetry = vm::retryPending,
+                            onClearHistory = vm::clearHistory,
+                            onOpenCheck = { nav.navigate(ResultRoute(it)) },
+                            onOpenSettings = { nav.navigate(SettingsRoute) },
+                            onOpenStats = { nav.navigate(StatsRoute) },
                         )
                     }
-                    composable("result/{id}") { entry ->
-                        val id = entry.arguments?.getString("id")?.toLongOrNull()
-                        ResultScreen(
-                            check = id?.let(state::find),
-                            settings = state.settings,
+                    composable<ResultRoute> {
+                        val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
+                        val result by vm.uiState.collectAsStateWithLifecycle()
+                        if (result.loading) {
+                            Box(Modifier.fillMaxSize()) // Room answers in a few milliseconds.
+                        } else {
+                            ResultScreen(
+                                check = result.check,
+                                settings = result.settings,
+                                onBack = { nav.popBackStack() },
+                                onRetry = vm::retryPending,
+                                onApproveCloud = vm::approveCloud,
+                                onDeclineCloud = vm::declineCloud,
+                            )
+                        }
+                    }
+                    composable<StatsRoute> {
+                        val vm: StatsViewModel = viewModel(factory = StatsViewModel.Factory)
+                        val stats by vm.stats.collectAsStateWithLifecycle()
+                        stats?.let { StatsScreen(it, onBack = { nav.popBackStack() }) }
+                    }
+                    composable<SettingsRoute> {
+                        SettingsScreen(
+                            s = settings,
+                            onCloudConsentChange = app::setCloudConsent,
+                            onAskBeforeCloudChange = app::setAskBeforeCloud,
                             onBack = { nav.popBackStack() },
-                            onRetry = state::retryPending,
-                            onApproveCloud = { id?.let(state::approveCloud) },
-                            onDeclineCloud = { id?.let(state::declineCloud) },
                         )
-                    }
-                    composable("stats") {
-                        StatsScreen(state, onBack = { nav.popBackStack() })
-                    }
-                    composable("settings") {
-                        SettingsScreen(state, onBack = { nav.popBackStack() })
                     }
                 }
             }
         }
+    }
+
+    // singleTop: a share while the app is already on top arrives here instead of opening a second copy.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        app.onShared(intent.sharedText())
     }
 }
 

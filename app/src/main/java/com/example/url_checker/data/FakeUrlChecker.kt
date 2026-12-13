@@ -133,7 +133,6 @@ object FakeUrlChecker {
         if (escalation == EscalationReason.NONE) return base
         if (!settings.cloudConsent) return base.copy(decidedBy = DecidedBy.CLOUD_SKIPPED_NO_CONSENT)
         if (!cloudApproved) return base.copy(decidedBy = DecidedBy.CLOUD_AWAITING_APPROVAL)
-        if (settings.simulateOffline) return base.copy(decidedBy = DecidedBy.CLOUD_PENDING_OFFLINE)
 
         // Fake cloud: shorteners resolve to something, grey-zone gets pushed to one side.
         val phishy = if (escalation == EscalationReason.SHORTENER) rnd.nextBoolean() else local > 0.5f

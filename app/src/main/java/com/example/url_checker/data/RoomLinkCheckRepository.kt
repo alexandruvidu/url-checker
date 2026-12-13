@@ -3,9 +3,11 @@ package com.example.url_checker.data
 import com.example.url_checker.data.db.UrlCheckDao
 import com.example.url_checker.data.db.toEntity
 import com.example.url_checker.data.db.toModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
@@ -19,6 +21,8 @@ class RoomLinkCheckRepository(
     private val cloudClassifier: UrlClassifier,
     private val networkMonitor: NetworkMonitor,
     private val syncScheduler: SyncScheduler,
+    /** Lives as long as the app, so a cloud answer is still saved after the user leaves the screen. */
+    private val sendScope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
 ) : LinkCheckRepository {
 
@@ -39,8 +43,9 @@ class RoomLinkCheckRepository(
         }
         // 1. Save first: the history shows every link right away, and nothing is lost if the app is killed.
         val ids = dao.insertAll(checks.map { it.toEntity() })
-        // 2. Then ask the cloud for the queued ones and update their rows.
-        sendQueued(checks.zip(ids) { check, id -> check.copy(id = id) })
+        // 2. Return right away so the result opens. The cloud answer updates the saved row when it arrives.
+        val saved = checks.zip(ids) { check, id -> check.copy(id = id) }
+        sendScope.launch { sendQueued(saved) }
         return ids
     }
 

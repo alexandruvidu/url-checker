@@ -9,7 +9,7 @@ enum class Verdict { SAFE, PHISHING, UNCERTAIN }
 enum class DecidedBy {
     /** urlbert-tiny on the phone was confident enough. */
     ON_DEVICE,
-    /** Escalated: cloud DistilBERT + threat lists + redirects + domain age. */
+    /** Escalated: checked against the cloud threat lists (Google Safe Browsing and URLhaus). */
     CLOUD,
     /** Needs the cloud; waiting for the user to approve exactly what will be sent. */
     CLOUD_AWAITING_APPROVAL,
@@ -71,8 +71,6 @@ data class Settings(
     val consentAsked: Boolean = false,
     /** Show the stripped link and wait for approval before each cloud check. */
     val askBeforeCloud: Boolean = true,
-    /** Prototype-only switch to fake airplane mode. */
-    val simulateOffline: Boolean = false,
     /** Below this the local model says SAFE. */
     val lowThreshold: Float = 0.15f,
     /** Above this the local model says PHISHING. */
