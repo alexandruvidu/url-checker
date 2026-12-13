@@ -1,4 +1,24 @@
 <resources>
     <string name="app_name">Link Guard</string>
     <string name="share_label">Check link</string>
+
+    <!-- Notifications from the background checks -->
+    <string name="channel_sync_name">Background checks</string>
+    <string name="channel_sync_description">When links that were waiting for the network have been checked</string>
+    <string name="channel_alert_name">Phishing alerts</string>
+    <string name="channel_alert_description">When a link you checked earlier is now listed as phishing</string>
+    <plurals name="sync_title">
+        <item quantity="one">%d waiting link checked</item>
+        <item quantity="other">%d waiting links checked</item>
+    </plurals>
+    <plurals name="sync_phishing">
+        <item quantity="one">%d looks like phishing. Tap to see it.</item>
+        <item quantity="other">%d look like phishing. Tap to see them.</item>
+    </plurals>
+    <string name="sync_none_phishing">None of them look like phishing.</string>
+    <plurals name="flagged_title">
+        <item quantity="one">A link you checked is now flagged as phishing</item>
+        <item quantity="other">%d links you checked are now flagged as phishing</item>
+    </plurals>
+    <string name="flagged_text">Don\'t open it: %1$s</string>
 </resources>
