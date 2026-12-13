@@ -126,7 +126,7 @@ private fun VerdictHeader(check: UrlCheck) {
             Text(
                 when {
                     check.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE ->
-                        "We couldn't finish checking this link because you're offline. Don't open it yet."
+                        "We couldn't reach the cloud check for this link yet. Don't open it until it finishes."
                     check.decidedBy == DecidedBy.CLOUD_AWAITING_APPROVAL ->
                         "The on-device check isn't enough for this link. Review what would be sent below."
                     s.label == "Phishing" -> "Don't open this link and don't enter any passwords or card details."
@@ -192,7 +192,7 @@ private fun PendingBanner(onRetry: () -> Unit) {
             )
             Text(
                 "This link needs a cloud check (it's a shortened link or the on-device model wasn't confident). " +
-                    "The request is queued and will run when you're back online.",
+                    "The request is queued and will be sent again on its own, or you can retry now.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
