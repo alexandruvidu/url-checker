@@ -1,5 +1,7 @@
 package com.example.url_checker.data
 
+import kotlinx.serialization.Serializable
+
 /** Final verdict shown to the user. */
 enum class Verdict { SAFE, PHISHING, UNCERTAIN }
 
@@ -25,7 +27,8 @@ enum class EscalationReason { NONE, GREY_ZONE, SHORTENER }
 /** How the URL reached the app. */
 enum class CheckSource { SHARE_SHEET, MANUAL }
 
-/** One extra check that only the backend can do. */
+/** One extra check that only the backend can do. Serializable so Room can store the list as JSON. */
+@Serializable
 data class CloudSignal(
     val name: String,       // e.g. "Google Safe Browsing"
     val result: String,     // e.g. "Not listed"

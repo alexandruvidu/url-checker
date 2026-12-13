@@ -80,7 +80,8 @@ object FakeUrlChecker {
 
     fun isShortener(url: String) = host(url).lowercase() in shorteners
 
-    private fun localScore(url: String): Float {
+    /** Stand-in for the on-device model: a phishing probability from keyword heuristics. */
+    fun localScore(url: String): Float {
         val h = host(url).lowercase()
         if (wellKnown.any { h == it || h.endsWith(".$it") }) return 0.02f + jitter(url) * 0.05f
         var s = 0.10f

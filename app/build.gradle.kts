@@ -52,6 +52,11 @@ android {
     }
 }
 
+// Room writes the table layout to app/schemas, so it is in git and migrations can be checked later.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)

@@ -14,7 +14,7 @@ interface LinkCheckRepository {
     /** One check, or null if it no longer exists. */
     fun check(id: Long): Flow<UrlCheck?>
 
-    /** Checks every link found in [text], saves the results and returns their ids, newest first. */
+    /** Checks every link found in [text], saves the results and returns their ids in the order the links appear. */
     suspend fun submit(text: String, source: CheckSource): List<Long>
 
     /** The user agreed to send the stripped link to the cloud. */
