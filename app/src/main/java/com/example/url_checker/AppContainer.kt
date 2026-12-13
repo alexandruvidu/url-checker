@@ -14,7 +14,9 @@ import com.example.url_checker.data.SettingsRepository
 import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
 import com.example.url_checker.data.remote.RemoteModule
+import com.example.url_checker.data.sync.AndroidSyncNotifier
 import com.example.url_checker.data.sync.ConnectivityNetworkMonitor
+import com.example.url_checker.data.sync.SyncNotifier
 import com.example.url_checker.data.sync.WorkManagerSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,9 @@ class AppContainer(context: Context) {
 
     // WorkManager gets its setup from LinkGuardApp, so the workers are built with the repository.
     val syncScheduler: SyncScheduler = WorkManagerSyncScheduler(WorkManager.getInstance(context))
+
+    // Tells the user what the background workers found. Shows nothing without the permission.
+    val notifier: SyncNotifier = AndroidSyncNotifier(context)
 
     // Work that must finish even if the user leaves the screen, like saving a cloud answer.
     // SupervisorJob: one failed job does not cancel the others.

@@ -14,15 +14,19 @@ class LinkGuardApp : Application(), Configuration.Provider {
         super.onCreate()
         container = AppContainer(this)
         container.syncScheduler.schedulePeriodicRecheck()
+        // Picks up checks left queued from an earlier run. KEEP, and with an empty queue the worker just stops.
+        container.syncScheduler.scheduleCloudSync()
     }
 
     /**
      * WorkManager can only build workers with a (Context, WorkerParameters) constructor on its own.
-     * Ours need the repository and the network monitor, so it gets them from this factory.
+     * Ours need the repository, the network monitor and the notifier, so it gets them from this factory.
      * The lambdas run only when a worker starts, after the container exists.
      */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(SyncWorkerFactory({ container.linkCheckRepository }, { container.networkMonitor }))
+            .setWorkerFactory(
+                SyncWorkerFactory({ container.linkCheckRepository }, { container.networkMonitor }, { container.notifier }),
+            )
             .build()
 }
