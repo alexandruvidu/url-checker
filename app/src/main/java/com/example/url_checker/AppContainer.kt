@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import androidx.work.WorkManager
 import com.example.url_checker.data.DataStoreSettingsRepository
 import com.example.url_checker.data.FakeLocalClassifier
 import com.example.url_checker.data.LinkCheckRepository
@@ -13,11 +14,11 @@ import com.example.url_checker.data.SettingsRepository
 import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
 import com.example.url_checker.data.remote.RemoteModule
+import com.example.url_checker.data.sync.ConnectivityNetworkMonitor
+import com.example.url_checker.data.sync.WorkManagerSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Builds the app's shared objects once and hands them out (manual dependency injection).
@@ -34,14 +35,10 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository = DataStoreSettingsRepository(settingsDataStore)
 
-    // Stand-ins until Iulian's real network monitor and WorkManager scheduler are merged.
-    private val alwaysOnline = object : NetworkMonitor {
-        override val isOnline: StateFlow<Boolean> = MutableStateFlow(true)
-    }
-    private val noSync = object : SyncScheduler {
-        override fun scheduleCloudSync() {}
-        override fun schedulePeriodicRecheck() {}
-    }
+    val networkMonitor: NetworkMonitor = ConnectivityNetworkMonitor(context)
+
+    // WorkManager gets its setup from LinkGuardApp, so the workers are built with the repository.
+    val syncScheduler: SyncScheduler = WorkManagerSyncScheduler(WorkManager.getInstance(context))
 
     // Work that must finish even if the user leaves the screen, like saving a cloud answer.
     // SupervisorJob: one failed job does not cancel the others.
@@ -52,8 +49,8 @@ class AppContainer(context: Context) {
         settingsRepository = settingsRepository,
         localClassifier = FakeLocalClassifier(),
         cloudClassifier = RemoteModule.cloudClassifier(),
-        networkMonitor = alwaysOnline,
-        syncScheduler = noSync,
+        networkMonitor = networkMonitor,
+        syncScheduler = syncScheduler,
         sendScope = appScope,
     )
 }
