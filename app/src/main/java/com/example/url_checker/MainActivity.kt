@@ -21,7 +21,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.url_checker.data.CheckSource
+import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.ui.AppViewModel
+import com.example.url_checker.ui.AskForNotificationsWhen
 import com.example.url_checker.ui.ConsentRoute
 import com.example.url_checker.ui.ConsentScreen
 import com.example.url_checker.ui.HomeRoute
@@ -103,6 +105,8 @@ class MainActivity : ComponentActivity() {
                     composable<ResultRoute> {
                         val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
                         val result by vm.uiState.collectAsStateWithLifecycle()
+                        // A queued check will be answered in the background, so this is when a notification makes sense.
+                        AskForNotificationsWhen(result.check?.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE)
                         if (result.loading) {
                             Box(Modifier.fillMaxSize()) // Room answers in a few milliseconds.
                         } else {

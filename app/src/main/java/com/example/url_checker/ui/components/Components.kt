@@ -80,7 +80,7 @@ fun VerdictChip(check: UrlCheck, modifier: Modifier = Modifier) {
 fun decidedByLabel(d: DecidedBy) = when (d) {
     DecidedBy.ON_DEVICE -> "On device"
     DecidedBy.CLOUD -> "Cloud"
-    DecidedBy.CLOUD_PENDING_OFFLINE -> "Waiting for network"
+    DecidedBy.CLOUD_PENDING_OFFLINE -> "Waiting for the cloud"
     DecidedBy.CLOUD_AWAITING_APPROVAL -> "Waiting for your approval"
     DecidedBy.CLOUD_SKIPPED_NO_CONSENT -> "On device (cloud off)"
     DecidedBy.CLOUD_DECLINED -> "On device (you kept it local)"
