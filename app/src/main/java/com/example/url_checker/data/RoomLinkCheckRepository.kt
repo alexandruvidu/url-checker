@@ -133,15 +133,20 @@ class RoomLinkCheckRepository(
 
     /**
      * Asks the cloud for every queued check and saves each answer right away. Checks without an answer
-     * (offline or the call failed) stay queued and a sync is scheduled. Returns true if nothing is left.
+     * (offline or the call failed) stay queued for the sync worker. Returns true if nothing is left.
      */
     private suspend fun sendQueued(checks: List<UrlCheck>): Boolean {
+        val queued = checks.filter { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }
+        if (queued.isEmpty()) return true
+        // Scheduled before sending, not after: if the app is killed or the call is cancelled halfway,
+        // WorkManager still has the request and the worker sends whatever is left. If everything gets
+        // an answer, the worker just finds an empty queue.
+        syncScheduler.scheduleCloudSync()
         var allDone = true
-        for (check in checks.filter { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }) {
+        for (check in queued) {
             val cloud = if (networkMonitor.isOnline.value) askCloud(check) else null
             if (cloud != null) dao.update(check.withCloudResult(cloud).toEntity()) else allDone = false
         }
-        if (!allDone) syncScheduler.scheduleCloudSync()
         return allDone
     }
 

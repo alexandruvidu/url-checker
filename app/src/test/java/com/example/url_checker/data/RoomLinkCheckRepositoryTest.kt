@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomLinkCheckRepositoryTest {
@@ -67,8 +68,10 @@ class RoomLinkCheckRepositoryTest {
         val sent = mutableListOf<String>()
         val failFor = mutableSetOf<String>()
         var verdict = Verdict.PHISHING
+        var whileWaiting: suspend () -> Unit = {}
         override suspend fun classify(url: String): ClassifierResult {
             sent += url
+            whileWaiting()
             if (url in failFor) throw IOException("no answer")
             return ClassifierResult(score = null, verdict = verdict, latencyMs = 300)
         }
@@ -149,6 +152,25 @@ class RoomLinkCheckRepositoryTest {
 
         testScheduler.advanceUntilIdle() // let the background cloud call run
         assertEquals(DecidedBy.CLOUD, repo.only().decidedBy)
+    }
+
+    @Test
+    fun syncIsScheduledBeforeTheCloudIsAsked() = runBlocking {
+        var syncsWhenAsked = -1
+        cloud.whileWaiting = { syncsWhenAsked = scheduler.syncs }
+        repository(consented).submit(unsureUrl, CheckSource.MANUAL)
+        assertEquals(1, syncsWhenAsked)
+    }
+
+    @Test
+    fun appKilledDuringTheCloudCall_leavesTheCheckQueued_withASyncScheduled() = runBlocking {
+        // Being killed or cancelled midway shows up as a CancellationException, not an IOException.
+        cloud.whileWaiting = { throw CancellationException("app killed") }
+        // The cancellation only stops the background send, so submit itself returns normally.
+        repository(consented).submit(unsureUrl, CheckSource.MANUAL)
+
+        assertEquals(DecidedBy.CLOUD_PENDING_OFFLINE, dao.rows.value.single().decidedBy)
+        assertEquals(1, scheduler.syncs)
     }
 
     @Test
