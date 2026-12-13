@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.CancellationException
 
 class RoomLinkCheckRepositoryTest {
 
@@ -138,6 +139,24 @@ class RoomLinkCheckRepositoryTest {
         // While the cloud was working, the check was already in the history, marked as queued.
         assertEquals(listOf(DecidedBy.CLOUD_PENDING_OFFLINE), savedWhileWaiting)
         assertEquals(DecidedBy.CLOUD, repo.only().decidedBy)
+    }
+
+    @Test
+    fun syncIsScheduledBeforeTheCloudIsAsked() = runBlocking {
+        var syncsWhenAsked = -1
+        cloud.whileWaiting = { syncsWhenAsked = scheduler.syncs }
+        repository(consented).submit(unsureUrl, CheckSource.MANUAL)
+        assertEquals(1, syncsWhenAsked)
+    }
+
+    @Test
+    fun appKilledDuringTheCloudCall_leavesTheCheckQueued_withASyncScheduled() = runBlocking {
+        // Being killed or cancelled midway shows up as a CancellationException, not an IOException.
+        cloud.whileWaiting = { throw CancellationException("app killed") }
+        runCatching { repository(consented).submit(unsureUrl, CheckSource.MANUAL) }
+
+        assertEquals(DecidedBy.CLOUD_PENDING_OFFLINE, dao.rows.value.single().decidedBy)
+        assertEquals(1, scheduler.syncs)
     }
 
     @Test
