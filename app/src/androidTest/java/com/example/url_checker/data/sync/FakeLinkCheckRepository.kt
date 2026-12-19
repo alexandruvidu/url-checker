@@ -56,6 +56,7 @@ class FakeLinkCheckRepository(var queueEmptied: Boolean = true) : LinkCheckRepos
     override suspend fun submit(text: String, source: CheckSource): List<Long> = emptyList()
     override suspend fun approveCloud(id: Long) {}
     override suspend fun declineCloud(id: Long) {}
+    override suspend fun markSeen(id: Long) {}
     override suspend fun clearHistory() {}
 
     companion object {

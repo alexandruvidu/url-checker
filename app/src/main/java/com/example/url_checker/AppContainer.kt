@@ -13,6 +13,7 @@ import com.example.url_checker.data.RoomLinkCheckRepository
 import com.example.url_checker.data.SettingsRepository
 import com.example.url_checker.data.SyncScheduler
 import com.example.url_checker.data.db.AppDatabase
+import com.example.url_checker.data.db.MIGRATION_1_2
 import com.example.url_checker.data.remote.RemoteModule
 import com.example.url_checker.data.sync.AndroidSyncNotifier
 import com.example.url_checker.data.sync.ConnectivityNetworkMonitor
@@ -29,7 +30,9 @@ import kotlinx.coroutines.SupervisorJob
 class AppContainer(context: Context) {
 
     val database: AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "linkguard.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "linkguard.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     // Only one DataStore may be open per file, which is why it is created here, once.
     private val settingsDataStore =

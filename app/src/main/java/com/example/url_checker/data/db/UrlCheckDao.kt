@@ -47,6 +47,10 @@ interface UrlCheckDao {
     )
     suspend fun staleCloudSafe(from: Long, before: Long): List<UrlCheckEntity>
 
+    /** The user opened this check, so its badge goes away. */
+    @Query("UPDATE url_checks SET seen = 1 WHERE id = :id")
+    suspend fun markSeen(id: Long)
+
     @Query("DELETE FROM url_checks")
     suspend fun clear()
 }

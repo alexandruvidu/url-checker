@@ -96,6 +96,8 @@ class RoomLinkCheckRepository(
         return changed
     }
 
+    override suspend fun markSeen(id: Long) = dao.markSeen(id)
+
     override suspend fun clearHistory() = dao.clear()
 
     /** Runs the on-device check and decides whether the link needs the cloud. Nothing leaves the phone here. */
@@ -165,6 +167,8 @@ class RoomLinkCheckRepository(
         cloudSignals = cloud.signals,
         finalUrl = cloud.finalUrl,
         cloudLatencyMs = cloud.latencyMs,
+        // A new answer is unseen until the result screen shows it. If it is already open, it marks it seen.
+        seen = false,
     )
 
     private companion object {

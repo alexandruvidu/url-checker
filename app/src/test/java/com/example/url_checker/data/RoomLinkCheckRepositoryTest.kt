@@ -44,6 +44,9 @@ class RoomLinkCheckRepositoryTest {
         override suspend fun staleCloudSafe(from: Long, before: Long) = rows.value.filter {
             it.decidedBy == DecidedBy.CLOUD && it.verdict == Verdict.SAFE && it.checkedAt >= from && it.checkedAt < before
         }
+        override suspend fun markSeen(id: Long) {
+            rows.value = rows.value.map { if (it.id == id) it.copy(seen = true) else it }
+        }
         override suspend fun clear() { rows.value = emptyList() }
     }
 
@@ -262,6 +265,37 @@ class RoomLinkCheckRepositoryTest {
         val changed = repo.recheckStale(olderThanMs = DAY)
         assertEquals(Verdict.PHISHING, changed.single().verdict)
         assertEquals(Verdict.PHISHING, repo.only().verdict)
+    }
+
+    @Test
+    fun aCheckDecidedOnDevice_countsAsSeen() = runBlocking {
+        val repo = repository(consented)
+        repo.submit(safeUrl, CheckSource.MANUAL)
+        assertTrue(repo.only().seen)
+    }
+
+    @Test
+    fun aQueuedCheckAnsweredLater_isUnseen_untilTheUserOpensIt() = runBlocking {
+        repository(consented, online = false).submit(unsureUrl, CheckSource.MANUAL)
+        val online = repository(consented, online = true)
+        online.retryPending()
+        assertFalse(online.only().seen)
+
+        online.markSeen(online.only().id)
+        assertTrue(online.only().seen)
+    }
+
+    @Test
+    fun recheck_marksAChangedVerdictAsUnseen() = runBlocking {
+        cloud.verdict = Verdict.SAFE
+        val repo = repository(consented)
+        repo.submit(unsureUrl, CheckSource.MANUAL)
+        repo.markSeen(repo.only().id)
+        time += 2 * DAY
+
+        cloud.verdict = Verdict.PHISHING
+        repo.recheckStale(olderThanMs = DAY)
+        assertFalse(repo.only().seen)
     }
 
     private companion object {
