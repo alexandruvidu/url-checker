@@ -28,7 +28,7 @@ jobs:
       - name: Build, unit tests and lint
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug
       - name: Upload test and lint reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
@@ -62,7 +62,7 @@ jobs:
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
       - name: Upload instrumented test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-test-reports
