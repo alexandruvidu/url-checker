@@ -3,8 +3,9 @@ package com.example.url_checker.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Context
-import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,8 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** What the app may do about the notification permission right now. */
 enum class NotificationAccess {
@@ -41,14 +45,55 @@ fun notificationAccess(granted: Boolean, askedBefore: Boolean, showRationale: Bo
     else -> NotificationAccess.BLOCKED
 }
 
-/** Reads the three answers from Android. Below Android 13 the permission is granted at install time. */
-fun notificationAccess(activity: Activity, askedBefore: Boolean): NotificationAccess =
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) NotificationAccess.GRANTED
-    else notificationAccess(
-        granted = hasNotificationPermission(activity),
+/**
+ * Reads the three answers from Android. "Granted" also needs notifications switched on for the app,
+ * so turning them off in the system settings counts as off. Below Android 13 there is no dialog,
+ * only the system settings.
+ */
+fun notificationAccess(activity: Activity, askedBefore: Boolean): NotificationAccess {
+    val enabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
+    return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        if (enabled) NotificationAccess.GRANTED else NotificationAccess.BLOCKED
+    } else notificationAccess(
+        granted = enabled,
         askedBefore = askedBefore,
         showRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS),
     )
+}
+
+/**
+ * The current [NotificationAccess], read again every time the app comes back to the front,
+ * for example after the permission dialog or after the user changed it in the system settings.
+ */
+@Composable
+fun notificationAccessState(askedBefore: Boolean): NotificationAccess {
+    val activity = LocalActivity.current ?: return NotificationAccess.GRANTED
+    var access by remember { mutableStateOf(notificationAccess(activity, askedBefore)) }
+    LifecycleResumeEffect(askedBefore) {
+        access = notificationAccess(activity, askedBefore)
+        onPauseOrDispose { }
+    }
+    return access
+}
+
+/** Shows Android's permission dialog and remembers that it was shown. Does nothing below Android 13. */
+@Composable
+fun rememberNotificationRequest(onAsked: () -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    return {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onAsked()
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}
+
+/** Opens LinkGuard's notification page in the system settings, the only way back once Android blocks the dialog. */
+fun openNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+    )
+}
 
 /**
  * When [needed] becomes true (a check got queued), first explains why in our own dialog, and only
@@ -61,7 +106,7 @@ fun notificationAccess(activity: Activity, askedBefore: Boolean): NotificationAc
 fun AskForNotificationsWhen(needed: Boolean, askedBefore: Boolean, onAsked: () -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return // granted at install time
     val activity = LocalActivity.current ?: return
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val requestPermission = rememberNotificationRequest(onAsked)
     var shownThisVisit by rememberSaveable { mutableStateOf(false) }
     var showRationale by rememberSaveable { mutableStateOf(false) }
 
@@ -76,8 +121,7 @@ fun AskForNotificationsWhen(needed: Boolean, askedBefore: Boolean, onAsked: () -
         NotificationRationaleDialog(
             onAllow = {
                 showRationale = false
-                onAsked()
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                requestPermission()
             },
             onNotNow = { showRationale = false },
         )
@@ -102,7 +146,3 @@ private fun NotificationRationaleDialog(onAllow: () -> Unit, onNotNow: () -> Uni
         dismissButton = { TextButton(onClick = onNotNow) { Text("Not now") } },
     )
 }
-
-fun hasNotificationPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
