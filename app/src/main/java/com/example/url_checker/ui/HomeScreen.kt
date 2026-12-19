@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -55,6 +56,7 @@ fun HomeScreen(
     onOpenStats: () -> Unit,
 ) {
     val pending = state.history.count { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }
+    val unseen = state.history.count { !it.seen }
 
     Scaffold(
         topBar = {
@@ -102,7 +104,7 @@ fun HomeScreen(
                 }
             }
 
-            item { StatusCard(state.history, pending, onRetry, onOpenStats) }
+            item { StatusCard(state.history, pending, unseen, onRetry, onOpenStats) }
 
             item {
                 Row(
@@ -140,7 +142,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StatusCard(history: List<UrlCheck>, pending: Int, onRetry: () -> Unit, onOpenStats: () -> Unit) {
+private fun StatusCard(history: List<UrlCheck>, pending: Int, unseen: Int, onRetry: () -> Unit, onOpenStats: () -> Unit) {
     val total = history.size
     val phishing = history.count { it.verdict == Verdict.PHISHING }
     val cloud = history.count { it.decidedBy == DecidedBy.CLOUD }
@@ -156,6 +158,17 @@ private fun StatusCard(history: List<UrlCheck>, pending: Int, onRetry: () -> Uni
             }
             TextButton(onClick = onOpenStats, modifier = Modifier.align(Alignment.End)) {
                 Text("See all statistics")
+            }
+            // Shown with or without the notification permission, so a denied permission loses nothing.
+            if (unseen > 0) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Notifications, null, Modifier.padding(end = 8.dp))
+                    Text(
+                        "$unseen new result(s) from the cloud. They are marked below.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (pending > 0) {
                 Spacer(Modifier.height(12.dp))

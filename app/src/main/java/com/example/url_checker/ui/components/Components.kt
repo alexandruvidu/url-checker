@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -99,8 +101,11 @@ fun CheckRow(check: UrlCheck, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(shape = CircleShape, color = s.container, modifier = Modifier.size(40.dp)) {
-            Icon(s.icon, s.label, tint = s.content, modifier = Modifier.padding(8.dp))
+        // A dot on the icon for a cloud answer the user has not opened yet.
+        BadgedBox(badge = { if (!check.seen) Badge() }) {
+            Surface(shape = CircleShape, color = s.container, modifier = Modifier.size(40.dp)) {
+                Icon(s.icon, s.label, tint = s.content, modifier = Modifier.padding(8.dp))
+            }
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -116,7 +121,9 @@ fun CheckRow(check: UrlCheck, onClick: () -> Unit) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${decidedByLabel(check.decidedBy)} · ${formatTime(check.checkedAt)}",
+                // "New" in words too, so the badge does not rely on the dot alone.
+                (if (check.seen) "" else "New · ") +
+                    "${decidedByLabel(check.decidedBy)} · ${formatTime(check.checkedAt)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
