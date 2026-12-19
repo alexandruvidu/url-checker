@@ -106,7 +106,11 @@ class MainActivity : ComponentActivity() {
                         val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
                         val result by vm.uiState.collectAsStateWithLifecycle()
                         // A queued check will be answered in the background, so this is when a notification makes sense.
-                        AskForNotificationsWhen(result.check?.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE)
+                        AskForNotificationsWhen(
+                            needed = result.check?.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE,
+                            askedBefore = settings.notificationsAsked,
+                            onAsked = app::onNotificationsAsked,
+                        )
                         if (result.loading) {
                             Box(Modifier.fillMaxSize()) // Room answers in a few milliseconds.
                         } else {

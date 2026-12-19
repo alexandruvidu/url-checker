@@ -50,6 +50,15 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun notificationsAsked_survivesARestart() {
+        val file = File(tmp.root, "settings.preferences_pb")
+        assertFalse(withRepository(file) { it.settings.first() }.notificationsAsked)
+        withRepository(file) { it.setNotificationsAsked() }
+
+        assertTrue(withRepository(file) { it.settings.first() }.notificationsAsked)
+    }
+
+    @Test
     fun unreadableFile_fallsBackToNoConsent() {
         val file = File(tmp.root, "settings.preferences_pb")
         file.writeText("this is not a DataStore file")

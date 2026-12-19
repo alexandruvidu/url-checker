@@ -23,6 +23,7 @@ class DataStoreSettingsRepository(
     private val consentAskedKey = booleanPreferencesKey("consent_asked")
     private val cloudConsentKey = booleanPreferencesKey("cloud_consent")
     private val askBeforeCloudKey = booleanPreferencesKey("ask_before_cloud")
+    private val notificationsAskedKey = booleanPreferencesKey("notifications_asked")
 
     override val settings: Flow<Settings> = dataStore.data
         // The file could not be read: act as if nothing was saved, so the defaults apply.
@@ -33,6 +34,7 @@ class DataStoreSettingsRepository(
                 consentAsked = saved[consentAskedKey] ?: defaults.consentAsked,
                 cloudConsent = saved[cloudConsentKey] ?: defaults.cloudConsent,
                 askBeforeCloud = saved[askBeforeCloudKey] ?: defaults.askBeforeCloud,
+                notificationsAsked = saved[notificationsAskedKey] ?: defaults.notificationsAsked,
             )
         }
 
@@ -49,5 +51,9 @@ class DataStoreSettingsRepository(
 
     override suspend fun setAskBeforeCloud(enabled: Boolean) {
         dataStore.edit { it[askBeforeCloudKey] = enabled }
+    }
+
+    override suspend fun setNotificationsAsked() {
+        dataStore.edit { it[notificationsAskedKey] = true }
     }
 }

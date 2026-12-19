@@ -58,6 +58,7 @@ class RoomLinkCheckRepositoryTest {
         }
         override suspend fun setCloudConsent(enabled: Boolean) { state.value = state.value.copy(cloudConsent = enabled) }
         override suspend fun setAskBeforeCloud(enabled: Boolean) { state.value = state.value.copy(askBeforeCloud = enabled) }
+        override suspend fun setNotificationsAsked() { state.value = state.value.copy(notificationsAsked = true) }
     }
 
     /** The on-device model: returns a fixed score per URL. */
