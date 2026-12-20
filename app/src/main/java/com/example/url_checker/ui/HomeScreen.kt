@@ -33,9 +33,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.url_checker.R
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.FakeUrlChecker
 import com.example.url_checker.data.UrlCheck
@@ -165,7 +167,7 @@ private fun StatusCard(history: List<UrlCheck>, pending: Int, unseen: Int, onRet
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, null, Modifier.padding(end = 8.dp))
                     Text(
-                        "$unseen new result(s) from the cloud. They are marked below.",
+                        pluralStringResource(R.plurals.home_unseen, unseen, unseen),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

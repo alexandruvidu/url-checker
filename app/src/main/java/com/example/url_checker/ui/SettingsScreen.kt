@@ -80,7 +80,7 @@ fun SettingsScreen(
             // The way back after saying no to the notification permission.
             SectionHeader("Notifications")
             ListItem(
-                headlineContent = { Text("Notifications") },
+                headlineContent = { Text("Allow notifications") },
                 supportingContent = {
                     Text(
                         when (notifications) {
@@ -95,8 +95,9 @@ fun SettingsScreen(
                                     "you checked turns out to be phishing. New answers are always marked on " +
                                     "the home screen."
                             NotificationAccess.BLOCKED ->
-                                "Off, and Android no longer asks. You can turn them on in the system " +
-                                    "settings. New answers are still marked on the home screen."
+                                // Also the text below Android 13, where the app never had a dialog to show.
+                                "Off. You can turn them on in the system settings. New answers are still " +
+                                    "marked on the home screen."
                         },
                     )
                 },
