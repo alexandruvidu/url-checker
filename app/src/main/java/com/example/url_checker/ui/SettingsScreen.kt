@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -30,8 +31,11 @@ import com.example.url_checker.ui.theme.UrlCheckerTheme
 @Composable
 fun SettingsScreen(
     s: Settings,
+    notifications: NotificationAccess,
     onCloudConsentChange: (Boolean) -> Unit,
     onAskBeforeCloudChange: (Boolean) -> Unit,
+    onAllowNotifications: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
     Scaffold(
@@ -73,6 +77,41 @@ fun SettingsScreen(
             )
             HorizontalDivider()
 
+            // The way back after saying no to the notification permission.
+            SectionHeader("Notifications")
+            ListItem(
+                headlineContent = { Text("Allow notifications") },
+                supportingContent = {
+                    Text(
+                        when (notifications) {
+                            NotificationAccess.GRANTED ->
+                                "On. LinkGuard tells you when a waiting link is checked, and warns you if a " +
+                                    "link you checked turns out to be phishing."
+                            NotificationAccess.ALERTS_OFF ->
+                                "On, but phishing alerts are off in the system settings, so LinkGuard can't " +
+                                    "warn you if a link you checked turns out to be phishing."
+                            NotificationAccess.CAN_ASK ->
+                                "Off. Turn them on to hear when a waiting link is checked, and when a link " +
+                                    "you checked turns out to be phishing. New answers are always marked on " +
+                                    "the home screen."
+                            NotificationAccess.BLOCKED ->
+                                // Also the text below Android 13, where the app never had a dialog to show.
+                                "Off. You can turn them on in the system settings. New answers are still " +
+                                    "marked on the home screen."
+                        },
+                    )
+                },
+                trailingContent = {
+                    when (notifications) {
+                        NotificationAccess.GRANTED -> {}
+                        NotificationAccess.CAN_ASK -> TextButton(onClick = onAllowNotifications) { Text("Allow") }
+                        NotificationAccess.ALERTS_OFF, NotificationAccess.BLOCKED ->
+                            TextButton(onClick = onOpenNotificationSettings) { Text("Open settings") }
+                    }
+                },
+            )
+            HorizontalDivider()
+
             SectionHeader("Detection")
             ListItem(
                 headlineContent = { Text("On-device model") },
@@ -102,5 +141,5 @@ private fun SectionHeader(text: String) {
 @Preview(showBackground = true)
 @Composable
 private fun SettingsPreview() {
-    UrlCheckerTheme(dynamicColor = false) { SettingsScreen(Settings(), {}, {}, {}) }
+    UrlCheckerTheme(dynamicColor = false) { SettingsScreen(Settings(), NotificationAccess.BLOCKED, {}, {}, {}, {}, {}) }
 }

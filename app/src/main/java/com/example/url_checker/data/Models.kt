@@ -51,6 +51,11 @@ data class UrlCheck(
     val cloudLatencyMs: Int?,
     val source: CheckSource,
     val checkedAt: Long,
+    /**
+     * False when a cloud answer arrived that the user has not looked at yet. Home shows a badge for
+     * these, so the change is visible in the app even without notifications.
+     */
+    val seen: Boolean = true,
 )
 
 /** One piece cut from a URL before it may leave the phone. */
@@ -71,6 +76,11 @@ data class Settings(
     val consentAsked: Boolean = false,
     /** Show the stripped link and wait for approval before each cloud check. */
     val askBeforeCloud: Boolean = true,
+    /**
+     * Whether the notification permission dialog was shown at least once. Android answers the same
+     * before the first ask and after two refusals, so this is how the app tells them apart.
+     */
+    val notificationsAsked: Boolean = false,
     /** Below this the local model says SAFE. */
     val lowThreshold: Float = 0.15f,
     /** Above this the local model says PHISHING. */

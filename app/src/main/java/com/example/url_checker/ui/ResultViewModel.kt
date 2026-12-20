@@ -16,6 +16,7 @@ import com.example.url_checker.data.UrlCheck
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,10 @@ class ResultViewModel(
     val uiState: StateFlow<ResultUiState> =
         combine(repository.check(id), settingsRepository.settings) { check, settings ->
             ResultUiState(loading = false, check = check, settings = settings)
+        }.onEach { state ->
+            // This only runs while the screen is showing, so a new answer counts as seen once it is on screen,
+            // also when it arrives while the screen is already open.
+            if (state.check?.seen == false) repository.markSeen(id)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ResultUiState())
 
     fun approveCloud() {

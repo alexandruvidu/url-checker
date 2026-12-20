@@ -29,5 +29,8 @@ interface LinkCheckRepository {
     /** Checks again the cloud SAFE verdicts older than [olderThanMs] and returns the ones that changed. */
     suspend fun recheckStale(olderThanMs: Long): List<UrlCheck>
 
+    /** The user has looked at this check, so it no longer counts as a new result. */
+    suspend fun markSeen(id: Long)
+
     suspend fun clearHistory()
 }

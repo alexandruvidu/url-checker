@@ -36,6 +36,7 @@ class HomeViewModelTest {
         override suspend fun declineCloud(id: Long) {}
         override suspend fun retryPending() = true
         override suspend fun recheckStale(olderThanMs: Long): List<UrlCheck> = emptyList()
+        override suspend fun markSeen(id: Long) {}
         override suspend fun clearHistory() {}
     }
 

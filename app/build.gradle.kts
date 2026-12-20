@@ -50,6 +50,10 @@ android {
         compose = true
         buildConfig = true
     }
+    // The migration test reads the exported table layouts to build an old database.
+    sourceSets {
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
+    }
 }
 
 // Room writes the table layout to app/schemas, so it is in git and migrations can be checked later.
@@ -88,4 +92,5 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.work.testing)
+    androidTestImplementation(libs.androidx.room.testing)
 }

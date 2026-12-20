@@ -16,4 +16,7 @@ interface SettingsRepository {
     suspend fun setCloudConsent(enabled: Boolean)
 
     suspend fun setAskBeforeCloud(enabled: Boolean)
+
+    /** The notification permission dialog has been shown. */
+    suspend fun setNotificationsAsked()
 }

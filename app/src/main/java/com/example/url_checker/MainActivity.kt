@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -34,6 +35,9 @@ import com.example.url_checker.ui.ResultScreen
 import com.example.url_checker.ui.ResultViewModel
 import com.example.url_checker.ui.SettingsRoute
 import com.example.url_checker.ui.SettingsScreen
+import com.example.url_checker.ui.notificationAccessState
+import com.example.url_checker.ui.openNotificationSettings
+import com.example.url_checker.ui.rememberNotificationRequest
 import com.example.url_checker.ui.StatsRoute
 import com.example.url_checker.ui.StatsScreen
 import com.example.url_checker.ui.StatsViewModel
@@ -106,7 +110,11 @@ class MainActivity : ComponentActivity() {
                         val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
                         val result by vm.uiState.collectAsStateWithLifecycle()
                         // A queued check will be answered in the background, so this is when a notification makes sense.
-                        AskForNotificationsWhen(result.check?.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE)
+                        AskForNotificationsWhen(
+                            needed = result.check?.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE,
+                            askedBefore = settings.notificationsAsked,
+                            onAsked = app::onNotificationsAsked,
+                        )
                         if (result.loading) {
                             Box(Modifier.fillMaxSize()) // Room answers in a few milliseconds.
                         } else {
@@ -126,10 +134,15 @@ class MainActivity : ComponentActivity() {
                         stats?.let { StatsScreen(it, onBack = { nav.popBackStack() }) }
                     }
                     composable<SettingsRoute> {
+                        val context = LocalContext.current
+                        val requestNotifications = rememberNotificationRequest(app::onNotificationsAsked)
                         SettingsScreen(
                             s = settings,
+                            notifications = notificationAccessState(settings.notificationsAsked),
                             onCloudConsentChange = app::setCloudConsent,
                             onAskBeforeCloudChange = app::setAskBeforeCloud,
+                            onAllowNotifications = requestNotifications,
+                            onOpenNotificationSettings = { openNotificationSettings(context) },
                             onBack = { nav.popBackStack() },
                         )
                     }

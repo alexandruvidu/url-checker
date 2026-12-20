@@ -20,4 +20,10 @@
     <string name="alert_flagged_title">A link you checked is now flagged as phishing</string>
     <string name="alert_text">Don\'t open it: %1$s</string>
     <string name="alert_text_no_domain">Don\'t open it. Tap to see which link.</string>
+
+    <!-- Home: answers from the cloud the user has not opened yet -->
+    <plurals name="home_unseen">
+        <item quantity="one">%d new result from the cloud. It is marked below.</item>
+        <item quantity="other">%d new results from the cloud. They are marked below.</item>
+    </plurals>
 </resources>

@@ -1,5 +1,6 @@
 package com.example.url_checker.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.url_checker.data.CheckSource
@@ -33,6 +34,8 @@ data class UrlCheckEntity(
     val cloudLatencyMs: Int?,
     val source: CheckSource,
     val checkedAt: Long,
+    /** Added in version 2. Rows from version 1 get 1 (seen), see MIGRATION_1_2. */
+    @ColumnInfo(defaultValue = "1") val seen: Boolean = true,
 )
 
 fun UrlCheckEntity.toModel() = UrlCheck(
@@ -50,6 +53,7 @@ fun UrlCheckEntity.toModel() = UrlCheck(
     cloudLatencyMs = cloudLatencyMs,
     source = source,
     checkedAt = checkedAt,
+    seen = seen,
 )
 
 fun UrlCheck.toEntity() = UrlCheckEntity(
@@ -67,4 +71,5 @@ fun UrlCheck.toEntity() = UrlCheckEntity(
     cloudLatencyMs = cloudLatencyMs,
     source = source,
     checkedAt = checkedAt,
+    seen = seen,
 )

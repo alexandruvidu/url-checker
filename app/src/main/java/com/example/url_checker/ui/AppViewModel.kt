@@ -54,6 +54,10 @@ class AppViewModel(
         viewModelScope.launch { repository.setAskBeforeCloud(enabled) }
     }
 
+    fun onNotificationsAsked() {
+        viewModelScope.launch { repository.setNotificationsAsked() }
+    }
+
     companion object {
         private const val SHARE_KEY = "pending_share"
 
