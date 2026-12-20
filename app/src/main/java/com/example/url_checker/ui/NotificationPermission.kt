@@ -24,10 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.url_checker.data.sync.AndroidSyncNotifier
 
 /** What the app may do about the notification permission right now. */
 enum class NotificationAccess {
     GRANTED,
+    /** Notifications are on, but the user turned off the phishing alerts channel in the system settings. */
+    ALERTS_OFF,
     /** Android will still show its dialog. */
     CAN_ASK,
     /** Refused twice: Android no longer shows the dialog, only the system settings can turn it on. */
@@ -39,25 +42,38 @@ enum class NotificationAccess {
  * Before the first ask and after two refusals Android gives the same answer ([showRationale] false),
  * so [askedBefore] (saved in DataStore once the user really answered the dialog) tells the two apart.
  */
-fun notificationAccess(granted: Boolean, askedBefore: Boolean, showRationale: Boolean): NotificationAccess = when {
+fun notificationAccess(
+    granted: Boolean,
+    askedBefore: Boolean,
+    showRationale: Boolean,
+    alertsOn: Boolean = true,
+): NotificationAccess = when {
+    granted && !alertsOn -> NotificationAccess.ALERTS_OFF
     granted -> NotificationAccess.GRANTED
     !askedBefore || showRationale -> NotificationAccess.CAN_ASK
     else -> NotificationAccess.BLOCKED
 }
 
 /**
- * Reads the three answers from Android. "Granted" also needs notifications switched on for the app,
+ * Reads the answers from Android. "Granted" also needs notifications switched on for the app,
  * so turning them off in the system settings counts as off. Below Android 13 there is no dialog,
- * only the system settings.
+ * so off there always means BLOCKED (only the system settings can turn them on).
+ *
+ * Only the phishing alerts channel is checked: it carries the warnings, while the background checks
+ * channel is low importance and the home screen marks those answers anyway. A channel that was not
+ * created yet counts as on.
  */
 fun notificationAccess(activity: Activity, askedBefore: Boolean): NotificationAccess {
-    val enabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
-    return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        if (enabled) NotificationAccess.GRANTED else NotificationAccess.BLOCKED
-    } else notificationAccess(
-        granted = enabled,
-        askedBefore = askedBefore,
-        showRationale = activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS),
+    val manager = NotificationManagerCompat.from(activity)
+    val alertsOn = manager.getNotificationChannelCompat(AndroidSyncNotifier.ALERT_CHANNEL)
+        ?.importance != NotificationManagerCompat.IMPORTANCE_NONE
+    val canShowDialog = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    return notificationAccess(
+        granted = manager.areNotificationsEnabled(),
+        askedBefore = askedBefore || !canShowDialog,
+        showRationale = canShowDialog &&
+            activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS),
+        alertsOn = alertsOn,
     )
 }
 

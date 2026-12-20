@@ -87,6 +87,9 @@ fun SettingsScreen(
                             NotificationAccess.GRANTED ->
                                 "On. LinkGuard tells you when a waiting link is checked, and warns you if a " +
                                     "link you checked turns out to be phishing."
+                            NotificationAccess.ALERTS_OFF ->
+                                "On, but phishing alerts are off in the system settings, so LinkGuard can't " +
+                                    "warn you if a link you checked turns out to be phishing."
                             NotificationAccess.CAN_ASK ->
                                 "Off. Turn them on to hear when a waiting link is checked, and when a link " +
                                     "you checked turns out to be phishing. New answers are always marked on " +
@@ -101,7 +104,7 @@ fun SettingsScreen(
                     when (notifications) {
                         NotificationAccess.GRANTED -> {}
                         NotificationAccess.CAN_ASK -> TextButton(onClick = onAllowNotifications) { Text("Allow") }
-                        NotificationAccess.BLOCKED ->
+                        NotificationAccess.ALERTS_OFF, NotificationAccess.BLOCKED ->
                             TextButton(onClick = onOpenNotificationSettings) { Text("Open settings") }
                     }
                 },
