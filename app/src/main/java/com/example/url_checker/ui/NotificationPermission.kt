@@ -37,7 +37,7 @@ enum class NotificationAccess {
 /**
  * Plain function, so every case is tested without a device.
  * Before the first ask and after two refusals Android gives the same answer ([showRationale] false),
- * so [askedBefore] (saved in DataStore) tells the two apart.
+ * so [askedBefore] (saved in DataStore once the user really answered the dialog) tells the two apart.
  */
 fun notificationAccess(granted: Boolean, askedBefore: Boolean, showRationale: Boolean): NotificationAccess = when {
     granted -> NotificationAccess.GRANTED
@@ -76,13 +76,26 @@ fun notificationAccessState(askedBefore: Boolean): NotificationAccess {
     return access
 }
 
-/** Shows Android's permission dialog and remembers that it was shown. Does nothing below Android 13. */
+/**
+ * Shows Android's permission dialog and remembers that the user answered it. Does nothing below Android 13.
+ *
+ * Only a real answer counts. Closing the dialog (back or a tap outside) is not a refusal, and Android
+ * still shows no rationale after it, so saving the flag then would read as BLOCKED after a dialog the
+ * user never answered. The first refusal always turns the rationale on, so the flag is saved then.
+ *
+ * Known gap: someone who refused twice before this flag existed never gets it, because Android
+ * no longer shows the dialog. For them Allow does nothing, and the system settings are the way back.
+ */
 @Composable
 fun rememberNotificationRequest(onAsked: () -> Unit): () -> Unit {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val activity = LocalActivity.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted || activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true) {
+            onAsked()
+        }
+    }
     return {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            onAsked()
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
