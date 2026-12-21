@@ -139,17 +139,22 @@ class RoomLinkCheckRepository(
      */
     private suspend fun sendQueued(checks: List<UrlCheck>): Boolean {
         val queued = checks.filter { it.decidedBy == DecidedBy.CLOUD_PENDING_OFFLINE }
-        if (queued.isEmpty()) return true
-        // Scheduled before sending, not after: if the app is killed or the call is cancelled halfway,
-        // WorkManager still has the request and the worker sends whatever is left. If everything gets
-        // an answer, the worker just finds an empty queue.
-        syncScheduler.scheduleCloudSync()
-        var allDone = true
-        for (check in queued) {
-            val cloud = if (networkMonitor.isOnline.value) askCloud(check) else null
-            if (cloud != null) dao.update(check.withCloudResult(cloud).toEntity()) else allDone = false
+        var answered = 0
+        try {
+            for (check in queued) {
+                val cloud = if (networkMonitor.isOnline.value) askCloud(check) else null
+                if (cloud != null) {
+                    dao.update(check.withCloudResult(cloud).toEntity())
+                    answered++
+                }
+            }
+        } finally {
+            // Only if something is left, also when the call is cancelled halfway. Scheduling before
+            // sending made WorkManager start the worker at once when online, and it sent the same link
+            // a second time. If the app is killed, the sync scheduled at every app start sends it.
+            if (answered < queued.size) syncScheduler.scheduleCloudSync()
         }
-        return allDone
+        return answered == queued.size
     }
 
     /** Sends only the stripped link. Null means no answer, so the caller never shows a made-up verdict. */

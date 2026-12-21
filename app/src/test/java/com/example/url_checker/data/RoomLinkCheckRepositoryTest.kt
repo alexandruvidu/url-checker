@@ -159,11 +159,10 @@ class RoomLinkCheckRepositoryTest {
     }
 
     @Test
-    fun syncIsScheduledBeforeTheCloudIsAsked() = runBlocking {
-        var syncsWhenAsked = -1
-        cloud.whileWaiting = { syncsWhenAsked = scheduler.syncs }
+    fun answeredOnline_schedulesNoSync_soTheLinkIsSentOnce() = runBlocking {
         repository(consented).submit(unsureUrl, CheckSource.MANUAL)
-        assertEquals(1, syncsWhenAsked)
+        assertEquals(listOf(unsureStripped), cloud.sent)
+        assertEquals(0, scheduler.syncs)
     }
 
     @Test
