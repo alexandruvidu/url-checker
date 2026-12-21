@@ -49,9 +49,11 @@ object FakeUrlChecker {
     /**
      * The user name and password before the host, with the `@` (`user:pass@` in `https://user:pass@site.com`),
      * or null. In `https://paypal.com@evil.com` it is `paypal.com@`, so the real site, evil.com, is what gets checked.
+     * Browsers treat `\` like `/`, so the host also ends there: in `https://evil.com\@paypal.com` the site is evil.com.
      */
     fun userInfo(url: String): String? {
-        val authority = url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
+        val authority = url.substringAfter("://", "").substringBefore('/').substringBefore('\\')
+            .substringBefore('?').substringBefore('#')
         return if ('@' in authority) authority.substringBeforeLast('@') + "@" else null
     }
 

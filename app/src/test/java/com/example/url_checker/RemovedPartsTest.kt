@@ -40,6 +40,14 @@ class RemovedPartsTest {
     }
 
     @Test
+    fun atAfterABackslash_isKept_soTheRealSiteIsChecked() {
+        // Browsers open evil.com here, so cutting "evil.com\@" would make the cloud check paypal.com instead.
+        val url = "https://evil.com\\@paypal.com/login"
+        assertEquals(url, FakeUrlChecker.sanitize(url))
+        assertTrue(FakeUrlChecker.removedParts(url).isEmpty())
+    }
+
+    @Test
     fun atInThePath_isKept() {
         // Only an @ before the first / is a user name, one in the path is part of the page.
         val url = "https://medium.com/@ana/post"

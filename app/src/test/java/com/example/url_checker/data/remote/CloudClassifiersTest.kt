@@ -226,4 +226,10 @@ class CloudClassifiersTest {
         assertEquals(0, safeBrowsingServer.requestCount)
         assertEquals(0, urlhausServer.requestCount)
     }
+
+    @Test
+    fun atAfterABackslash_isNotALogin_soTheLinkMaySend() {
+        // The host is evil.com, the rest is the path, so the guard lets it through to be checked.
+        requireStripped("https://evil.com\\@paypal.com/login")
+    }
 }
