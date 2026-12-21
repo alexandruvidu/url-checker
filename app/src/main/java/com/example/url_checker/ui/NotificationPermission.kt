@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.url_checker.data.sync.AndroidSyncNotifier
+import kotlinx.coroutines.delay
 
 /** What the app may do about the notification permission right now. */
 enum class NotificationAccess {
@@ -125,7 +126,7 @@ fun openNotificationSettings(context: Context) {
 }
 
 /**
- * When [needed] becomes true (a check got queued), first explains why in our own dialog, and only
+ * When [needed] stays true for [ASK_DELAY_MS] (a check is still queued), first explains why in our own dialog, and only
  * on "Allow" shows Android's permission dialog. Asking at that moment makes the reason obvious.
  *
  * Asks at most once per screen visit, and never once Android has blocked the dialog. If the user says
@@ -140,7 +141,11 @@ fun AskForNotificationsWhen(needed: Boolean, askedBefore: Boolean, onAsked: () -
     var showRationale by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(needed) {
-        if (needed && !shownThisVisit && notificationAccess(activity, askedBefore) == NotificationAccess.CAN_ASK) {
+        if (!needed) return@LaunchedEffect
+        // Online the link also counts as queued while the call runs, and the answer usually comes within
+        // a second. If it does, needed turns false and this effect is cancelled before asking.
+        delay(ASK_DELAY_MS)
+        if (!shownThisVisit && notificationAccess(activity, askedBefore) == NotificationAccess.CAN_ASK) {
             shownThisVisit = true
             showRationale = true
         }
@@ -156,6 +161,9 @@ fun AskForNotificationsWhen(needed: Boolean, askedBefore: Boolean, onAsked: () -
         )
     }
 }
+
+/** How long a link has to stay queued before we ask, so an online answer does not trigger the dialog. */
+private const val ASK_DELAY_MS = 3_000L
 
 @Composable
 private fun NotificationRationaleDialog(onAllow: () -> Unit, onNotNow: () -> Unit) {
