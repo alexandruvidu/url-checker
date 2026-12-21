@@ -163,6 +163,10 @@ class RoomLinkCheckRepository(
             cloudClassifier.classify(check.sanitizedUrl)
         } catch (e: IOException) {
             null
+        } catch (e: IllegalArgumentException) {
+            // The cloud refused a link that is not stripped. Nothing was sent, and one bad row
+            // must not crash the app or stop the worker from sending the rows after it.
+            null
         }
 
     private fun UrlCheck.withCloudResult(cloud: ClassifierResult) = copy(
