@@ -61,12 +61,12 @@ data class UrlCheck(
 /** One piece cut from a URL before it may leave the phone. */
 data class RemovedPart(
     val kind: Kind,
-    val name: String,       // parameter name, or "#" for the fragment
+    val name: String,       // parameter name, "#" for the fragment, empty for the user info
     val value: String,
     /** Why this piece looks sensitive, e.g. "phone number"; null if nothing recognised. */
     val hint: String?,
 ) {
-    enum class Kind { QUERY_PARAM, FRAGMENT }
+    enum class Kind { USER_INFO, QUERY_PARAM, FRAGMENT }
 }
 
 data class Settings(

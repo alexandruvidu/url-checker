@@ -155,13 +155,21 @@ fun MonoText(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun SanitizedUrlDiff(originalUrl: String, sentUrl: String, sentLabel: String = "Sent") {
     val cutColor = MaterialTheme.colorScheme.error
-    val kept = FakeUrlChecker.keptPart(originalUrl)
+    val beforeQuery = originalUrl.substringBefore('?').substringBefore('#')
+    val user = FakeUrlChecker.userInfo(beforeQuery)
     val parts = FakeUrlChecker.removedParts(originalUrl)
+    val kept = SpanStyle(fontWeight = FontWeight.SemiBold)
+    val cut = SpanStyle(color = cutColor, textDecoration = TextDecoration.LineThrough)
     val annotated = buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(kept) }
-        withStyle(SpanStyle(color = cutColor, textDecoration = TextDecoration.LineThrough)) {
-            append(originalUrl.removePrefix(kept))
+        // The user name and password sit in the middle of the link, so they are struck through in place.
+        if (user == null) {
+            withStyle(kept) { append(beforeQuery) }
+        } else {
+            withStyle(kept) { append(beforeQuery.substringBefore(user)) }
+            withStyle(cut) { append(user) }
+            withStyle(kept) { append(beforeQuery.substringAfter(user)) }
         }
+        withStyle(cut) { append(originalUrl.removePrefix(beforeQuery)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(annotated, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
@@ -188,7 +196,11 @@ fun SanitizedUrlDiff(originalUrl: String, sentUrl: String, sentLabel: String = "
             parts.forEach { p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MonoText(
-                        if (p.kind == RemovedPart.Kind.FRAGMENT) "#${p.value}" else "${p.name}=${p.value}",
+                        when (p.kind) {
+                            RemovedPart.Kind.USER_INFO -> p.value
+                            RemovedPart.Kind.FRAGMENT -> "#${p.value}"
+                            RemovedPart.Kind.QUERY_PARAM -> "${p.name}=${p.value}"
+                        },
                         Modifier.weight(1f),
                     )
                     p.hint?.let {

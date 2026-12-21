@@ -14,9 +14,9 @@ data class Stats(
     val avgCloudMs: Int?,
     /** Links that actually reached the server. */
     val sentToCloud: Int,
-    /** Query parameters + fragments cut from all checked links. */
+    /** User info, query parameters and fragments cut from all checked links. */
     val partsStripped: Int,
-    /** Of those, how many looked personal (email, phone, token, ID). Tracking tags not counted. */
+    /** Of those, how many looked personal (password, email, phone, token, ID). Tracking tags not counted. */
     val sensitiveStripped: Int,
     val bySource: Map<CheckSource, Int>,
 ) {

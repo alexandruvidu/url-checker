@@ -26,8 +26,10 @@ internal suspend fun <T> timedCall(source: String, call: suspend () -> T): Pair<
     }
 
 /**
- * Only the stripped URL (no query, no fragment) may leave the phone.
+ * Only the stripped URL (no user name or password, no query, no fragment) may leave the phone.
  * Failing loudly here catches a caller that passes the original URL by mistake.
  */
 internal fun requireStripped(url: String) =
-    require('?' !in url && '#' !in url) { "Only the stripped URL may be sent to the cloud" }
+    require('?' !in url && '#' !in url && '@' !in url.substringAfter("://").substringBefore('/')) {
+        "Only the stripped URL may be sent to the cloud"
+    }

@@ -33,17 +33,32 @@ object FakeUrlChecker {
             .distinct()
             .toList()
 
-    /** Strip query string and fragment: they may carry user data (tokens, emails, IDs). */
-    fun sanitize(url: String): String = runCatching {
-        val u = URI(url)
-        URI(u.scheme, u.authority, u.path, null, null).toString()
-    }.getOrElse { url.substringBefore('?').substringBefore('#') }
+    /**
+     * The link that may leave the phone: no user name or password, no query string, no fragment.
+     * They may carry user data (passwords, tokens, emails, IDs). It is the same text the preview
+     * shows as kept, so the user sees exactly what is sent.
+     */
+    fun sanitize(url: String): String = keptPart(url)
 
-    /** The part of [url] that is kept: everything before the query (`?`) or fragment (`#`). */
-    fun keptPart(url: String): String = url.substringBefore('?').substringBefore('#')
+    /** The part of [url] that is kept: everything before the query (`?`) or fragment (`#`), without [userInfo]. */
+    fun keptPart(url: String): String {
+        val beforeQuery = url.substringBefore('?').substringBefore('#')
+        return userInfo(beforeQuery)?.let { beforeQuery.replaceFirst(it, "") } ?: beforeQuery
+    }
 
-    /** Every query parameter and the fragment that [sanitize] drops, with a hint if it looks personal. */
+    /**
+     * The user name and password before the host, with the `@` (`user:pass@` in `https://user:pass@site.com`),
+     * or null. In `https://paypal.com@evil.com` it is `paypal.com@`, so the real site, evil.com, is what gets checked.
+     */
+    fun userInfo(url: String): String? {
+        val authority = url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
+        return if ('@' in authority) authority.substringBeforeLast('@') + "@" else null
+    }
+
+    /** Every part that [sanitize] drops (user info, query parameters, fragment), with a hint if it looks personal. */
     fun removedParts(url: String): List<RemovedPart> {
+        val user = userInfo(url.substringBefore('?').substringBefore('#'))
+            ?.let { RemovedPart(RemovedPart.Kind.USER_INFO, "", it, "login / password") }
         val query = url.substringBefore('#').substringAfter('?', "")
         val fragment = url.substringAfter('#', "")
         val params = query.split('&').filter { it.isNotEmpty() }.map { p ->
@@ -51,8 +66,9 @@ object FakeUrlChecker {
             val value = p.substringAfter('=', "")
             RemovedPart(RemovedPart.Kind.QUERY_PARAM, name, value, sensitiveHint(name, value))
         }
-        return if (fragment.isEmpty()) params
-        else params + RemovedPart(RemovedPart.Kind.FRAGMENT, "#", fragment, sensitiveHint("", fragment))
+        val hash = if (fragment.isEmpty()) null
+        else RemovedPart(RemovedPart.Kind.FRAGMENT, "#", fragment, sensitiveHint("", fragment))
+        return listOfNotNull(user) + params + listOfNotNull(hash)
     }
 
     private val emailRegex = Regex("""[^@\s]+@[^@\s]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
