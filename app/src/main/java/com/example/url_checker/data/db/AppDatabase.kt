@@ -8,7 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * The app's Room database. Created once in AppContainer.
+ * The app's Room database. Created once by Hilt, in AppModule.
  *
  * If the table changes later, bump [version] and add a migration, so users keep their history.
  * The layout of every version is exported to app/schemas.

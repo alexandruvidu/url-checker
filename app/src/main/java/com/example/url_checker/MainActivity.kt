@@ -17,12 +17,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.data.DecidedBy
+import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.ui.AppViewModel
 import com.example.url_checker.ui.AskForNotificationsWhen
 import com.example.url_checker.ui.ConsentRoute
@@ -42,10 +43,16 @@ import com.example.url_checker.ui.StatsRoute
 import com.example.url_checker.ui.StatsScreen
 import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val app: AppViewModel by viewModels { AppViewModel.Factory }
+    private val app: AppViewModel by viewModels()
+
+    // Hilt fills it in super.onCreate().
+    @Inject lateinit var repository: LinkCheckRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +60,6 @@ class MainActivity : ComponentActivity() {
         // Text shared from SMS / WhatsApp / Mail via the share sheet. Only on first creation,
         // so the same share is not checked again after a rotation.
         if (savedInstanceState == null) app.onShared(intent.sharedText())
-        val repository = (application as LinkGuardApp).container.linkCheckRepository
-
         setContent {
             UrlCheckerTheme {
                 val loaded by app.settings.collectAsStateWithLifecycle()
@@ -86,7 +91,7 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                     composable<HomeRoute> {
-                        val vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory)
+                        val vm: HomeViewModel = hiltViewModel()
                         val home by vm.uiState.collectAsStateWithLifecycle()
                         // Open the result of a new check once, then tell the ViewModel it was handled.
                         LaunchedEffect(home.openCheckId) {
@@ -107,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable<ResultRoute> {
-                        val vm: ResultViewModel = viewModel(factory = ResultViewModel.Factory)
+                        val vm: ResultViewModel = hiltViewModel()
                         val result by vm.uiState.collectAsStateWithLifecycle()
                         // A queued check will be answered in the background, so this is when a notification makes sense.
                         AskForNotificationsWhen(
@@ -129,7 +134,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable<StatsRoute> {
-                        val vm: StatsViewModel = viewModel(factory = StatsViewModel.Factory)
+                        val vm: StatsViewModel = hiltViewModel()
                         val stats by vm.stats.collectAsStateWithLifecycle()
                         stats?.let { StatsScreen(it, onBack = { nav.popBackStack() }) }
                     }

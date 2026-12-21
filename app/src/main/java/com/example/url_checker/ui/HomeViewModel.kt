@@ -2,12 +2,8 @@ package com.example.url_checker.ui
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.url_checker.LinkGuardApp
+import dagger.hilt.android.lifecycle.HiltViewModel
 import com.example.url_checker.data.CheckSource
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.UrlCheck
@@ -17,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** Everything the home screen shows. */
 data class HomeUiState(
@@ -28,7 +25,8 @@ data class HomeUiState(
     val openCheckId: Long? = null,
 )
 
-class HomeViewModel(
+@HiltViewModel
+class HomeViewModel @Inject constructor(
     private val repository: LinkCheckRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -78,12 +76,5 @@ class HomeViewModel(
 
     companion object {
         private const val DRAFT_KEY = "draft"
-
-        val Factory = viewModelFactory {
-            initializer {
-                val app = this[APPLICATION_KEY] as LinkGuardApp
-                HomeViewModel(app.container.linkCheckRepository, createSavedStateHandle())
-            }
-        }
     }
 }
