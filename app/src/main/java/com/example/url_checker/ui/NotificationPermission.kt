@@ -143,7 +143,9 @@ fun AskForNotificationsWhen(needed: Boolean, askedBefore: Boolean, onAsked: () -
     LaunchedEffect(needed) {
         if (!needed) return@LaunchedEffect
         // Online the link also counts as queued while the call runs, and the answer usually comes within
-        // a second. If it does, needed turns false and this effect is cancelled before asking.
+        // a second. If it does, needed turns false and this effect is cancelled before asking. On slow
+        // mobile data a call can take longer, and then the dialog still shows just before the answer.
+        // Only a real "sending" state would fix that, and it is not worth it for this dialog.
         delay(ASK_DELAY_MS)
         if (!shownThisVisit && notificationAccess(activity, askedBefore) == NotificationAccess.CAN_ASK) {
             shownThisVisit = true
