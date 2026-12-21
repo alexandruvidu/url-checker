@@ -4,7 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,12 +22,15 @@ class DataStoreSettingsRepositoryTest {
 
     /** Opens the settings file like the app does, runs [block], then closes it (like the app being killed). */
     private fun <T> withRepository(file: File, block: suspend (SettingsRepository) -> T): T {
-        val scope = CoroutineScope(Dispatchers.IO + Job())
+        val job = Job()
+        val scope = CoroutineScope(Dispatchers.IO + job)
         try {
             val dataStore = PreferenceDataStoreFactory.create(scope = scope) { file }
             return runBlocking { block(DataStoreSettingsRepository(dataStore)) }
         } finally {
-            scope.cancel()
+            // Wait until the old DataStore has really closed the file. cancel() alone returns at once,
+            // and on a slow machine the next one opened the same file too early and DataStore refused it.
+            runBlocking { job.cancelAndJoin() }
         }
     }
 
