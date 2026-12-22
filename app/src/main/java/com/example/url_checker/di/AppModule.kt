@@ -1,8 +1,9 @@
 package com.example.url_checker.di
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.example.url_checker.data.DataStoreSettingsRepository
@@ -30,6 +31,13 @@ import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 /**
+ * Only one DataStore may be open per file in a process. This delegate makes exactly one, however many
+ * times it is read. A @Singleton alone was not enough: the Hilt tests build a new graph for every test
+ * in the same process, and the second one failed with "multiple DataStores active for the same file".
+ */
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore("settings")
+
+/**
  * Tells Hilt how to build the app's shared objects. Everything is @Singleton: one instance for the
  * whole app, like the old AppContainer. The database and DataStore must not be opened twice, and the
  * screens and workers must share one repository, because its lock is what stops a link being sent twice.
@@ -50,11 +58,10 @@ object AppModule {
     @Provides
     fun urlCheckDao(database: AppDatabase): UrlCheckDao = database.urlCheckDao()
 
-    // Only one DataStore may be open per file, so this must stay @Singleton.
     @Provides
     @Singleton
     fun settingsRepository(@ApplicationContext context: Context): SettingsRepository =
-        DataStoreSettingsRepository(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") })
+        DataStoreSettingsRepository(context.settingsDataStore)
 
     // WorkManager gets its setup from LinkGuardApp, so the workers are built with the repository.
     @Provides

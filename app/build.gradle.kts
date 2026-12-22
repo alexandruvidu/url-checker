@@ -29,7 +29,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Starts the instrumented tests with Hilt's test application, see HiltTestRunner.
+        testInstrumentationRunner = "com.example.url_checker.HiltTestRunner"
 
         buildConfigField("String", "SAFE_BROWSING_KEY", "\"${localKey("SAFE_BROWSING_KEY")}\"")
         buildConfigField("String", "URLHAUS_KEY", "\"${localKey("URLHAUS_KEY")}\"")
@@ -99,4 +100,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
 }
