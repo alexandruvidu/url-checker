@@ -2,13 +2,9 @@ package com.example.url_checker.ui
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
+import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.navigation.toRoute
-import com.example.url_checker.LinkGuardApp
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.Settings
 import com.example.url_checker.data.SettingsRepository
@@ -19,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class ResultUiState(
     /** True until the database has answered, so the screen does not flash "not found". */
@@ -27,7 +24,8 @@ data class ResultUiState(
     val settings: Settings = Settings(),
 )
 
-class ResultViewModel(
+@HiltViewModel
+class ResultViewModel @Inject constructor(
     private val repository: LinkCheckRepository,
     settingsRepository: SettingsRepository,
     savedState: SavedStateHandle,
@@ -55,14 +53,5 @@ class ResultViewModel(
 
     fun retryPending() {
         viewModelScope.launch { repository.retryPending() }
-    }
-
-    companion object {
-        val Factory = viewModelFactory {
-            initializer {
-                val app = this[APPLICATION_KEY] as LinkGuardApp
-                ResultViewModel(app.container.linkCheckRepository, app.container.settingsRepository, createSavedStateHandle())
-            }
-        }
     }
 }

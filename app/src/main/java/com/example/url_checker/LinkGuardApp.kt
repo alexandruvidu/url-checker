@@ -1,32 +1,34 @@
 package com.example.url_checker
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.example.url_checker.data.sync.SyncWorkerFactory
+import com.example.url_checker.data.SyncScheduler
+import dagger.Lazy
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
-/** Created by Android before any screen or worker, so the container exists for all of them. */
+/** Created by Android before any screen or worker. Hilt fills the fields below in super.onCreate(). */
+@HiltAndroidApp
 class LinkGuardApp : Application(), Configuration.Provider {
 
-    lateinit var container: AppContainer
-        private set
+    // Lazy: building the scheduler starts WorkManager, which reads workManagerConfiguration below.
+    // So it may only be built after workerFactory is filled, which is the case once onCreate runs.
+    @Inject lateinit var syncScheduler: Lazy<SyncScheduler>
+    @Inject lateinit var workerFactory: HiltWorkerFactory
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
-        container.syncScheduler.schedulePeriodicRecheck()
+        syncScheduler.get().schedulePeriodicRecheck()
         // Picks up checks left queued from an earlier run. KEEP, and with an empty queue the worker just stops.
-        container.syncScheduler.scheduleCloudSync()
+        syncScheduler.get().scheduleCloudSync()
     }
 
     /**
      * WorkManager can only build workers with a (Context, WorkerParameters) constructor on its own.
-     * Ours need the repository, the network monitor and the notifier, so it gets them from this factory.
-     * The lambdas run only when a worker starts, after the container exists.
+     * Ours also need the repository, the network monitor and the notifier, so Hilt's factory builds them
+     * (see @HiltWorker on CloudSyncWorker and RecheckWorker).
      */
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(
-                SyncWorkerFactory({ container.linkCheckRepository }, { container.networkMonitor }, { container.notifier }),
-            )
-            .build()
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 }

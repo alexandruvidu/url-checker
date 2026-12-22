@@ -1,11 +1,14 @@
 package com.example.url_checker.data.sync
 
 import android.content.Context
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.Verdict
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 
 /**
@@ -17,9 +20,10 @@ import kotlinx.coroutines.flow.first
  * It also sends whatever is still queued first: after [CloudSyncWorker] gives up (e.g. a cloud
  * source was down for its whole half hour), nothing else would start a sync on its own.
  */
-class RecheckWorker(
-    context: Context,
-    params: WorkerParameters,
+@HiltWorker
+class RecheckWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
     private val repository: LinkCheckRepository,
     private val notifier: SyncNotifier,
 ) : CoroutineWorker(context, params) {

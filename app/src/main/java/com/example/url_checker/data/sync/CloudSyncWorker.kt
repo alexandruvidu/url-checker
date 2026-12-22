@@ -1,11 +1,14 @@
 package com.example.url_checker.data.sync
 
 import android.content.Context
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.url_checker.data.DecidedBy
 import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.data.NetworkMonitor
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -24,15 +27,29 @@ import kotlinx.coroutines.withTimeoutOrNull
  * When some queued checks got their answer, it tells the user with a notification, since they may
  * have left the app long ago. Checks still queued are not mentioned: they stay in the history.
  */
+@HiltWorker
 class CloudSyncWorker(
     context: Context,
     params: WorkerParameters,
     private val repository: LinkCheckRepository,
     private val networkMonitor: NetworkMonitor,
     private val notifier: SyncNotifier,
-    /** How long to wait for the monitor to agree that we are online. */
-    private val networkWaitMs: Long = NETWORK_WAIT_MS,
+    /** How long to wait for the monitor to agree that we are online. Shorter in tests. */
+    private val networkWaitMs: Long,
 ) : CoroutineWorker(context, params) {
+
+    /**
+     * The one Hilt uses. WorkManager passes the two @Assisted values when the job starts, Hilt the rest.
+     * Hilt has no Long to give, so the wait is set here instead of with a default value.
+     */
+    @AssistedInject
+    constructor(
+        @Assisted context: Context,
+        @Assisted params: WorkerParameters,
+        repository: LinkCheckRepository,
+        networkMonitor: NetworkMonitor,
+        notifier: SyncNotifier,
+    ) : this(context, params, repository, networkMonitor, notifier, NETWORK_WAIT_MS)
 
     override suspend fun doWork(): Result {
         // WorkManager already waited for a network, but the monitor may still say "blocked": Android

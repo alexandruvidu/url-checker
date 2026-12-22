@@ -36,7 +36,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Turn off WorkManager's own startup: LinkGuardApp sets it up with SyncWorkerFactory instead. -->
+        <!-- Turn off WorkManager's own startup: LinkGuardApp sets it up with HiltWorkerFactory instead. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
