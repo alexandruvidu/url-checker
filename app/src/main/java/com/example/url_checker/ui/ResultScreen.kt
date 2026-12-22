@@ -207,7 +207,7 @@ private fun ModelSection(check: UrlCheck, settings: Settings) {
     Section("How we decided") {
         LabeledValue("Decided by", decidedByLabel(check.decidedBy))
         LabeledValue(
-            "Sent to cloud because",
+            cloudReasonLabel(check.escalation, check.decidedBy),
             when (check.escalation) {
                 EscalationReason.NONE -> "Not sent"
                 EscalationReason.GREY_ZONE -> "Model unsure"
@@ -226,6 +226,16 @@ private fun ModelSection(check: UrlCheck, settings: Settings) {
         LabeledValue("On-device latency", "${check.localLatencyMs} ms")
         check.cloudLatencyMs?.let { LabeledValue("Cloud latency", "$it ms") }
     }
+}
+
+/**
+ * The label in front of why the link needed the cloud. "Sent" only when it really was: a link the user
+ * kept on the phone, or one still waiting, needed a second opinion but never left the device.
+ */
+internal fun cloudReasonLabel(escalation: EscalationReason, decidedBy: DecidedBy) = when {
+    escalation == EscalationReason.NONE -> "Sent to cloud" // the value says "Not sent"
+    decidedBy == DecidedBy.CLOUD -> "Sent to cloud because"
+    else -> "Needed a second opinion because"
 }
 
 @Composable

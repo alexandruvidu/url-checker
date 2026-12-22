@@ -29,7 +29,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Starts the instrumented tests with Hilt's test application, see HiltTestRunner.
+        testInstrumentationRunner = "com.example.url_checker.HiltTestRunner"
 
         buildConfigField("String", "SAFE_BROWSING_KEY", "\"${localKey("SAFE_BROWSING_KEY")}\"")
         buildConfigField("String", "URLHAUS_KEY", "\"${localKey("URLHAUS_KEY")}\"")
@@ -92,6 +93,10 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor) // only switched on in debug builds, see RemoteModule
     implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Compose UI tests: the test rule, and the empty activity it needs in debug builds.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
@@ -99,4 +104,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
 }

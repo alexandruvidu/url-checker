@@ -9,12 +9,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.url_checker.MainActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.testing.WorkManagerTestInitHelper
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -26,9 +30,13 @@ import org.junit.runner.RunWith
  *
  * The app's screen is kept open during each test: newer Android versions block the network for
  * apps in the background, and the monitor (correctly) reports that as offline.
+ * That screen is built by Hilt, so this is a @HiltAndroidTest, and WorkManager is the test version.
  */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class ConnectivityNetworkMonitorTest {
+
+    @get:Rule val hilt = HiltAndroidRule(this)
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var monitor: ConnectivityNetworkMonitor
@@ -62,6 +70,7 @@ class ConnectivityNetworkMonitorTest {
         )
         // A previous test may have just left airplane mode: wait until Android has validated the
         // network again, so each test starts from "online".
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         screen = ActivityScenario.launch(MainActivity::class.java)
         goOnline()
         ConnectivityNetworkMonitor(context).use { waiter ->

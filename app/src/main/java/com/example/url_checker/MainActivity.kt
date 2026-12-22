@@ -21,9 +21,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.url_checker.data.CheckSource
 import com.example.url_checker.data.DecidedBy
-import com.example.url_checker.data.LinkCheckRepository
 import com.example.url_checker.ui.AppViewModel
 import com.example.url_checker.ui.AskForNotificationsWhen
 import com.example.url_checker.ui.ConsentRoute
@@ -44,15 +42,11 @@ import com.example.url_checker.ui.StatsScreen
 import com.example.url_checker.ui.StatsViewModel
 import com.example.url_checker.ui.theme.UrlCheckerTheme
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val app: AppViewModel by viewModels()
-
-    // Hilt fills it in super.onCreate().
-    @Inject lateinit var repository: LinkCheckRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,17 +62,13 @@ class MainActivity : ComponentActivity() {
                 val settings = loaded ?: return@UrlCheckerTheme Box(Modifier.fillMaxSize())
 
                 val nav = rememberNavController()
-                val pendingShare by app.pendingShare.collectAsStateWithLifecycle()
+                val openCheckId by app.openCheckId.collectAsStateWithLifecycle()
 
-                // A link shared before the consent screen was answered waits until it is.
-                LaunchedEffect(settings.consentAsked, pendingShare) {
-                    val text = pendingShare
-                    if (settings.consentAsked && text != null) {
-                        val ids = repository.submit(text, CheckSource.SHARE_SHEET)
-                        ids.firstOrNull()?.let { nav.navigate(ResultRoute(it)) }
-                        // Cleared only at the end: clearing it changes the key above, which would
-                        // cancel this effect in the middle of the check.
-                        app.onShareHandled()
+                // A shared link was checked by AppViewModel: open its result once.
+                LaunchedEffect(openCheckId) {
+                    openCheckId?.let {
+                        nav.navigate(ResultRoute(it))
+                        app.onCheckOpened()
                     }
                 }
 
