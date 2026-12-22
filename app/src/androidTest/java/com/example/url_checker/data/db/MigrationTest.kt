@@ -9,8 +9,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Builds a version 1 database from app/schemas/.../1.json, migrates it, and checks that the history
- * survives the update. Room also compares the result with 2.json, so a wrong migration fails here.
+ * Builds an old database from app/schemas/.../N.json, migrates it, and checks that the history
+ * survives the update. Room also compares the result with the next N.json, so a wrong migration fails here.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
@@ -40,6 +40,33 @@ class MigrationTest {
             row.moveToFirst()
             assertEquals("https://example.com/?a=1", row.getString(0))
             assertEquals(1, row.getInt(1)) // old checks count as seen, so no badge after the update
+        }
+    }
+
+    @Test
+    fun migrate2To3_stripsTheLoginFromSavedLinks_andKeepsTheRest() {
+        helper.createDatabase(DB_NAME, 2).apply {
+            for ((id, original, stripped) in listOf(
+                Triple(1, "https://ana:secret@site.ro/inbox?id=7", "https://ana:secret@site.ro/inbox"),
+                Triple(2, "https://example.com/?a=1", "https://example.com/"),
+            )) {
+                execSQL(
+                    "INSERT INTO url_checks (id, originalUrl, sanitizedUrl, localScore, verdict, decidedBy, " +
+                        "escalation, cloudSignals, localLatencyMs, source, checkedAt, seen) VALUES " +
+                        "($id, '$original', '$stripped', 0.5, 'UNCERTAIN', 'CLOUD_PENDING_OFFLINE', " +
+                        "'GREY_ZONE', '[]', 5, 'MANUAL', 1000, 1)",
+                )
+            }
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(DB_NAME, 3, true, MIGRATION_2_3)
+
+        db.query("SELECT sanitizedUrl FROM url_checks ORDER BY id").use { row ->
+            row.moveToFirst()
+            assertEquals("https://site.ro/inbox", row.getString(0))
+            row.moveToNext()
+            assertEquals("https://example.com/", row.getString(0))
         }
     }
 

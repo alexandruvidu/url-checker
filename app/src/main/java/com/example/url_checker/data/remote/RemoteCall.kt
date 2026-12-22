@@ -26,8 +26,11 @@ internal suspend fun <T> timedCall(source: String, call: suspend () -> T): Pair<
     }
 
 /**
- * Only the stripped URL (no query, no fragment) may leave the phone.
+ * Only the stripped URL (no user name or password, no query, no fragment) may leave the phone.
  * Failing loudly here catches a caller that passes the original URL by mistake.
  */
-internal fun requireStripped(url: String) =
-    require('?' !in url && '#' !in url) { "Only the stripped URL may be sent to the cloud" }
+internal fun requireStripped(url: String) {
+    // The host ends at the first / or \ (browsers treat them the same), and a login is an @ before that.
+    val host = url.substringAfter("://").substringBefore('/').substringBefore('\\')
+    require('?' !in url && '#' !in url && '@' !in host) { "Only the stripped URL may be sent to the cloud" }
+}

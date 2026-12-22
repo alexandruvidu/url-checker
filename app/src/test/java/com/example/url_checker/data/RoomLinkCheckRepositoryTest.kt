@@ -5,6 +5,8 @@ import com.example.url_checker.data.db.UrlCheckEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -159,11 +162,26 @@ class RoomLinkCheckRepositoryTest {
     }
 
     @Test
-    fun syncIsScheduledBeforeTheCloudIsAsked() = runBlocking {
-        var syncsWhenAsked = -1
-        cloud.whileWaiting = { syncsWhenAsked = scheduler.syncs }
+    fun answeredOnline_schedulesNoSync_soTheLinkIsSentOnce() = runBlocking {
         repository(consented).submit(unsureUrl, CheckSource.MANUAL)
-        assertEquals(1, syncsWhenAsked)
+        assertEquals(listOf(unsureStripped), cloud.sent)
+        assertEquals(0, scheduler.syncs)
+    }
+
+    @Test
+    fun workerRunsWhileSubmitIsSending_theLinkIsSentOnce() = runTest {
+        // Like a link shared while the app starts: submit and the sync worker both find the same queued row.
+        val later = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val repo = repository(consented, sendScope = later)
+        cloud.whileWaiting = { delay(1_000) }
+
+        repo.submit(unsureUrl, CheckSource.MANUAL)
+        val worker = async { repo.retryPending() }
+        advanceUntilIdle()
+
+        assertEquals(listOf(unsureStripped), cloud.sent)
+        assertTrue(worker.await())
+        assertEquals(DecidedBy.CLOUD, dao.rows.value.single().decidedBy)
     }
 
     @Test

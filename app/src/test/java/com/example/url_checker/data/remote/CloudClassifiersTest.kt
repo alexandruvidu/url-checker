@@ -208,10 +208,11 @@ class CloudClassifiersTest {
     }
 
     @Test
-    fun urlWithQueryOrFragment_isRefused_andNothingIsSent() = runBlocking {
+    fun urlWithQueryFragmentOrPassword_isRefused_andNothingIsSent() = runBlocking {
         val unstripped = listOf(
             "$strippedUrl?id=88213&phone=0722",
             "$strippedUrl#token=abc",
+            "https://ana:secret@bt-secure-login.ro-account.com/update",
         )
         for (url in unstripped) {
             for (classifier in listOf(safeBrowsing(), urlhaus(), combined())) {
@@ -224,5 +225,11 @@ class CloudClassifiersTest {
         }
         assertEquals(0, safeBrowsingServer.requestCount)
         assertEquals(0, urlhausServer.requestCount)
+    }
+
+    @Test
+    fun atAfterABackslash_isNotALogin_soTheLinkMaySend() {
+        // The host is evil.com, the rest is the path, so the guard lets it through to be checked.
+        requireStripped("https://evil.com\\@paypal.com/login")
     }
 }
