@@ -1,13 +1,8 @@
 package com.example.url_checker.ui
 
 import androidx.lifecycle.SavedStateHandle
-import com.example.url_checker.data.CheckSource
-import com.example.url_checker.data.LinkCheckRepository
-import com.example.url_checker.data.UrlCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -23,24 +18,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
 
-    /** Pretends to save every text with "http" in it as check number 7. */
-    private class FakeRepository : LinkCheckRepository {
-        val submitted = mutableListOf<String>()
-        override val history: Flow<List<UrlCheck>> = flowOf(emptyList())
-        override fun check(id: Long): Flow<UrlCheck?> = flowOf(null)
-        override suspend fun submit(text: String, source: CheckSource): List<Long> {
-            submitted += text
-            return if ("http" in text) listOf(7L) else emptyList()
-        }
-        override suspend fun approveCloud(id: Long) {}
-        override suspend fun declineCloud(id: Long) {}
-        override suspend fun retryPending() = true
-        override suspend fun recheckStale(olderThanMs: Long): List<UrlCheck> = emptyList()
-        override suspend fun markSeen(id: Long) {}
-        override suspend fun clearHistory() {}
-    }
-
-    private val repository = FakeRepository()
+    private val repository = FakeLinkCheckRepository()
 
     // viewModelScope runs on the Main dispatcher, which does not exist in a plain JVM test.
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
